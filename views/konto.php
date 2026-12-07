@@ -5,6 +5,15 @@
     <span class="status aktiv"><?= $ich['rolle'] === 'admin' ? 'Admin' : 'Mitschüler' ?></span>
 </section>
 
+<h2 class="abschnitt">Darstellung</h2>
+<div class="karte">
+    <div class="themawahl" role="group" aria-label="Darstellung">
+        <button type="button" data-thema="hell" aria-pressed="false"><?= ui_symbol('sonne') ?>Hell</button>
+        <button type="button" data-thema="dunkel" aria-pressed="false"><?= ui_symbol('mond') ?>Dunkel</button>
+        <button type="button" data-thema="auto" aria-pressed="false"><?= ui_symbol('geraet') ?>Wie Gerät</button>
+    </div>
+</div>
+
 <h2 class="abschnitt"><?= ui_symbol('schloss', 'ico mini') ?> Passwort ändern</h2>
 <form method="post" class="karte formular">
     <?= csrf_feld() ?>

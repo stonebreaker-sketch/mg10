@@ -81,6 +81,10 @@
   box.addEventListener('pointermove', (e) => neigen(e.clientX, e.clientY));
   box.addEventListener('pointerleave', zurueck);
   box.addEventListener('touchend', zurueck);
+})();
+
+// Kopieren und Hell/Dunkel
+(() => {
   // Einladungstext in die Zwischenablage
   document.querySelectorAll('[data-kopieren]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.kopieren); } catch (_) {
@@ -88,4 +92,18 @@
     }
     const alt = b.textContent; b.textContent = 'Kopiert ✓'; setTimeout(() => { b.textContent = alt; }, 1600);
   }));
+  // Hell / Dunkel / Wie Gerät
+  const themaAnwenden = () => {
+    const w = localStorage.getItem('mg10-thema') || 'hell';
+    const dunkel = w === 'dunkel' || (w === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.thema = dunkel ? 'dunkel' : 'hell';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dunkel ? '#15161c' : '#f7f6fb');
+    document.querySelectorAll('[data-thema]').forEach((b) => { if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', String(b.dataset.thema === w)); });
+  };
+  document.querySelectorAll('button[data-thema]').forEach((b) => b.addEventListener('click', () => {
+    try { localStorage.setItem('mg10-thema', b.dataset.thema); } catch (_) {}
+    themaAnwenden();
+  }));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themaAnwenden);
+  themaAnwenden();
 })();

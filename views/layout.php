@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $titel */
 $tab = $tab ?? '';
-$v = '7';
+$v = '8';
 $m = meldung();
 $tabs = [
     'start' => ['Lernfelder', './', 'lernfelder'],
@@ -20,7 +20,8 @@ $kopfStil = $view === 'fach' ? fach_stil($fach['kuerzel']) : '';
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= e($titel) ?> · <?= APP_NAME ?></title>
-<meta name="theme-color" content="#f5f6fb">
+<meta name="theme-color" content="#f7f6fb">
+<script>(()=>{try{const w=localStorage.getItem('mg10-thema')||'hell';const d=w==='dunkel'||(w==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.thema=d?'dunkel':'hell';}catch(e){}})();</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
