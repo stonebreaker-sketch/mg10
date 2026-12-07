@@ -1,0 +1,191 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/app.php';
+
+function admin_daten(string $bereich): array
+{
+    $db = db();
+    switch ($bereich) {
+        case 'einladungen':
+            return ['einladungen' => $db->query('SELECT e.*, b.name AS benutzt_name FROM einladungen e LEFT JOIN benutzer b ON b.id = e.benutzt_von ORDER BY e.id DESC')->fetchAll()];
+        case 'benutzer':
+            return ['benutzer' => $db->query('SELECT b.*, (SELECT COUNT(*) FROM uploads u WHERE u.benutzer_id = b.id) AS uploads FROM benutzer b ORDER BY b.name')->fetchAll()];
+        case 'faecher':
+            return ['faecher' => faecher()];
+        case 'blatt':
+            $b = blatt((int)($_GET['id'] ?? 0));
+            if (!$b) weiter('./?s=admin');
+            return ['blatt' => $b, 'faecher' => faecher()];
+        case 'bestand':
+            require_once __DIR__ . '/bestand.php';
+            return ['eingespielt' => einstellung('bestand_eingespielt'), 'anzahl' => count(BESTAND), 'blaetter' => (int)$db->query('SELECT COUNT(*) FROM blaetter')->fetchColumn()];
+        default:
+            $offen = $db->query("SELECT u.*, b.name AS von, f.name AS fach, bl.titel AS blatt_titel FROM uploads u
+                                 LEFT JOIN benutzer b ON b.id = u.benutzer_id LEFT JOIN faecher f ON f.id = u.fach_id LEFT JOIN blaetter bl ON bl.id = u.blatt_id
+                                 WHERE u.status = 'eingereicht' ORDER BY u.id")->fetchAll();
+            $erledigt = $db->query("SELECT u.*, b.name AS von FROM uploads u LEFT JOIN benutzer b ON b.id = u.benutzer_id
+                                    WHERE u.status != 'eingereicht' ORDER BY u.erledigt DESC LIMIT 15")->fetchAll();
+            $blaetter = $db->query('SELECT b.id, b.titel, b.datei_leer IS NOT NULL AS hat_leer, b.datei_loesung IS NOT NULL AS hat_loesung, f.kuerzel
+                                    FROM blaetter b JOIN faecher f ON f.id = b.fach_id ORDER BY f.sort, b.sort, b.titel')->fetchAll();
+            return ['offen' => $offen, 'erledigt' => $erledigt, 'blaetter' => $blaetter, 'faecher' => faecher()];
+    }
+}
+
+/** Führt eine Admin-Aktion aus und gibt die Adresse zurück, zu der es danach geht. */
+function admin_aktion(string $aktion, array $ich): string
+{
+    $db = db();
+    $id = (int)($_POST['id'] ?? 0);
+    switch ($aktion) {
+        case 'freigeben':
+            $st = $db->prepare("SELECT * FROM uploads WHERE id = ? AND status = 'eingereicht'");
+            $st->execute([$id]);
+            $u = $st->fetch() ?: throw new RuntimeException('Upload nicht gefunden.');
+            $ziel = (string)($_POST['ziel'] ?? '');
+            $quelle = EINGANG_DIR . '/' . $u['datei'];
+            if (!is_file($quelle)) throw new RuntimeException('Die Datei fehlt im Eingang.');
+            if ($ziel === 'neu') {
+                $fachId = (int)($_POST['fach_id'] ?? 0);
+                $titel = trim((string)($_POST['titel'] ?? ''));
+                if (!fach($fachId) || $titel === '') throw new RuntimeException('Für ein neues Blatt bitte Fach und Titel angeben.');
+                $als = ($_POST['als'] ?? 'leer') === 'loesung' ? 'loesung' : 'leer';
+                $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
+                $sort = (int)$db->query('SELECT COALESCE(MAX(sort), 0) + 10 FROM blaetter WHERE fach_id = ' . $fachId)->fetchColumn();
+                $leer = $als === 'leer' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
+                $loes = $als === 'loesung' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
+                $db->prepare('INSERT INTO blaetter (fach_id, titel, thema, sort, datei_leer, sha_leer, typ_leer, datei_loesung, sha_loesung, typ_loesung, loesung_von, erstellt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([$fachId, $titel, trim((string)($_POST['thema'] ?? '')), $sort, ...$leer, ...$loes, $als === 'loesung' ? $u['benutzer_id'] : null, jetzt()]);
+                $blattId = (int)$db->lastInsertId();
+            } elseif ($ziel === 'leer' || $ziel === 'loesung') {
+                $b = blatt((int)($_POST['blatt_id'] ?? 0)) ?? throw new RuntimeException('Bitte das Blatt wählen.');
+                if ($b['datei_' . $ziel]) throw new RuntimeException('Dieses Blatt hat schon eine ' . ($ziel === 'leer' ? 'leere Fassung' : 'Lösung') . '. Erst dort entfernen.');
+                $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
+                $sql = $ziel === 'leer'
+                    ? 'UPDATE blaetter SET datei_leer = ?, sha_leer = ?, typ_leer = ? WHERE id = ?'
+                    : 'UPDATE blaetter SET datei_loesung = ?, sha_loesung = ?, typ_loesung = ?, loesung_von = ' . (int)$u['benutzer_id'] . ' WHERE id = ?';
+                $db->prepare($sql)->execute([$datei, $u['sha'], $u['typ'], $b['id']]);
+                $blattId = (int)$b['id'];
+            } else {
+                throw new RuntimeException('Bitte wählen, wohin der Upload gehört.');
+            }
+            $db->prepare("UPDATE uploads SET status = 'freigegeben', blatt_id = ?, erledigt = ? WHERE id = ?")->execute([$blattId, jetzt(), $id]);
+            meldung('Freigegeben.');
+            return './?s=admin';
+
+        case 'ablehnen':
+            $st = $db->prepare("SELECT datei FROM uploads WHERE id = ? AND status = 'eingereicht'");
+            $st->execute([$id]);
+            $datei = $st->fetchColumn() ?: throw new RuntimeException('Upload nicht gefunden.');
+            @unlink(EINGANG_DIR . '/' . $datei);
+            $db->prepare("UPDATE uploads SET status = 'abgelehnt', grund = ?, erledigt = ? WHERE id = ?")->execute([trim((string)($_POST['grund'] ?? '')), jetzt(), $id]);
+            meldung('Abgelehnt und Datei gelöscht.');
+            return './?s=admin';
+
+        case 'ki':
+            require_once __DIR__ . '/ki.php';
+            if (!ki_verfuegbar()) throw new RuntimeException('Kein OpenAI-Schlüssel eingerichtet (Secret OPENAI_API_KEY).');
+            set_time_limit(120);
+            $v = ki_vorschlag($id);
+            meldung(isset($v['fehler']) ? $v['fehler'] : 'KI-Vorschlag ist da.', isset($v['fehler']) ? 'fehler' : 'ok');
+            return './?s=admin#u' . $id;
+
+        case 'zip':
+            if (!class_exists('ZipArchive')) throw new RuntimeException('Der Server kann keine ZIP-Dateien erstellen. Bitte einzeln herunterladen.');
+            $offen = $db->query("SELECT u.*, f.kuerzel, b.name AS von FROM uploads u LEFT JOIN faecher f ON f.id = u.fach_id LEFT JOIN benutzer b ON b.id = u.benutzer_id WHERE status = 'eingereicht' ORDER BY u.id")->fetchAll();
+            if (!$offen) throw new RuntimeException('Keine offenen Uploads.');
+            $tmp = tempnam(sys_get_temp_dir(), 'mg10');
+            $zip = new ZipArchive();
+            $zip->open($tmp, ZipArchive::OVERWRITE);
+            $liste = "ID;Art;Fach;Titel;Von;Datei;Notiz\n";
+            foreach ($offen as $u) {
+                $name = sprintf('%03d_%s_%s_%s', $u['id'], $u['kuerzel'] ?? 'ohne', $u['art'], preg_replace('/[^A-Za-z0-9._-]+/', '_', $u['original']));
+                $zip->addFile(EINGANG_DIR . '/' . $u['datei'], $name);
+                $liste .= implode(';', [$u['id'], $u['art'], $u['kuerzel'], str_replace(';', ',', $u['titel']), $u['von'], $name, str_replace([';', "\n"], [',', ' '], $u['notiz'])]) . "\n";
+            }
+            $zip->addFromString('liste.csv', "\xEF\xBB\xBF" . $liste);
+            $zip->close();
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="mg10-eingang-' . date('Y-m-d') . '.zip"');
+            header('Content-Length: ' . filesize($tmp));
+            readfile($tmp);
+            unlink($tmp);
+            exit;
+
+        case 'einladung':
+            $code = code_erzeugen();
+            $db->prepare('INSERT INTO einladungen (code, notiz, erstellt_von, erstellt) VALUES (?,?,?,?)')
+                ->execute([$code, mb_substr(trim((string)($_POST['notiz'] ?? '')), 0, 80), $ich['id'], jetzt()]);
+            meldung('Neuer Code: ' . $code);
+            return './?s=admin&b=einladungen';
+
+        case 'einladung_loeschen':
+            $db->prepare('DELETE FROM einladungen WHERE id = ? AND benutzt_von IS NULL')->execute([$id]);
+            return './?s=admin&b=einladungen';
+
+        case 'rolle':
+            if ($id === (int)$ich['id']) throw new RuntimeException('Die eigene Rolle kannst du nicht ändern.');
+            $rolle = ($_POST['rolle'] ?? '') === 'admin' ? 'admin' : 'schueler';
+            $db->prepare('UPDATE benutzer SET rolle = ? WHERE id = ?')->execute([$rolle, $id]);
+            return './?s=admin&b=benutzer';
+
+        case 'benutzer_loeschen':
+            if ($id === (int)$ich['id']) throw new RuntimeException('Dich selbst kannst du nicht löschen.');
+            $db->prepare('DELETE FROM benutzer WHERE id = ?')->execute([$id]);
+            meldung('Konto gelöscht. Hochgeladene Blätter bleiben erhalten.');
+            return './?s=admin&b=benutzer';
+
+        case 'fach':
+            $kuerzel = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_POST['kuerzel'] ?? '')));
+            $name = trim((string)($_POST['name'] ?? ''));
+            if ($kuerzel === '' || $name === '') throw new RuntimeException('Kürzel und Name sind nötig.');
+            $werte = [$kuerzel, $name, trim((string)($_POST['beschreibung'] ?? '')), (int)($_POST['sort'] ?? 0)];
+            try {
+                if ($id) $db->prepare('UPDATE faecher SET kuerzel = ?, name = ?, beschreibung = ?, sort = ? WHERE id = ?')->execute([...$werte, $id]);
+                else $db->prepare('INSERT INTO faecher (kuerzel, name, beschreibung, sort) VALUES (?,?,?,?)')->execute($werte);
+            } catch (PDOException) {
+                throw new RuntimeException('Das Kürzel gibt es schon.');
+            }
+            meldung('Gespeichert.');
+            return './?s=admin&b=faecher';
+
+        case 'fach_loeschen':
+            $st = $db->prepare('SELECT COUNT(*) FROM blaetter WHERE fach_id = ?');
+            $st->execute([$id]);
+            if ((int)$st->fetchColumn()) throw new RuntimeException('Das Fach hat noch Blätter. Erst verschieben.');
+            $db->prepare('DELETE FROM faecher WHERE id = ?')->execute([$id]);
+            return './?s=admin&b=faecher';
+
+        case 'blatt':
+            $b = blatt($id) ?? throw new RuntimeException('Blatt nicht gefunden.');
+            $fachId = (int)($_POST['fach_id'] ?? 0);
+            $titel = trim((string)($_POST['titel'] ?? ''));
+            if (!fach($fachId) || $titel === '') throw new RuntimeException('Fach und Titel sind nötig.');
+            $db->prepare('UPDATE blaetter SET fach_id = ?, titel = ?, thema = ?, sort = ? WHERE id = ?')
+                ->execute([$fachId, $titel, trim((string)($_POST['thema'] ?? '')), (int)($_POST['sort'] ?? 0), $id]);
+            meldung('Gespeichert.');
+            return './?s=fach&id=' . $fachId;
+
+        case 'blatt_datei_weg':
+            $b = blatt($id) ?? throw new RuntimeException('Blatt nicht gefunden.');
+            $art = ($_POST['art'] ?? '') === 'loesung' ? 'loesung' : 'leer';
+            if ($b['datei_' . $art]) @unlink(FILES_DIR . '/' . $b['datei_' . $art]);
+            $db->prepare("UPDATE blaetter SET datei_$art = NULL, sha_$art = NULL, typ_$art = NULL" . ($art === 'loesung' ? ', loesung_von = NULL' : '') . ' WHERE id = ?')->execute([$id]);
+            meldung($art === 'leer' ? 'Leere Fassung entfernt.' : 'Lösung entfernt.');
+            return './?s=admin&b=blatt&id=' . $id;
+
+        case 'blatt_loeschen':
+            $b = blatt($id) ?? throw new RuntimeException('Blatt nicht gefunden.');
+            foreach (['leer', 'loesung'] as $art) if ($b['datei_' . $art]) @unlink(FILES_DIR . '/' . $b['datei_' . $art]);
+            $db->prepare('DELETE FROM blaetter WHERE id = ?')->execute([$id]);
+            meldung('Blatt gelöscht.');
+            return './?s=fach&id=' . $b['fach_id'];
+
+        case 'bestand':
+            require_once __DIR__ . '/bestand.php';
+            set_time_limit(120);
+            [$neu, $da, $fehlt] = bestand_einspielen((int)$ich['id']);
+            meldung("Grundbestand: $neu Blätter eingespielt, $da waren schon da." . ($fehlt ? ' Fehlt: ' . implode(', ', $fehlt) : ''));
+            return './?s=admin&b=bestand';
+    }
+    throw new RuntimeException('Unbekannte Aktion.');
+}

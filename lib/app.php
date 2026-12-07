@@ -1,0 +1,407 @@
+<?php
+// Grundlage: Konfiguration, Datenbank, Sitzung, Hilfsfunktionen.
+declare(strict_types=1);
+
+date_default_timezone_set('Europe/Berlin');
+
+$cfgDatei = __DIR__ . '/../config.php';
+$CFG = is_file($cfgDatei) ? (require $cfgDatei) : [];
+if (!is_array($CFG)) $CFG = [];
+
+define('APP_NAME', 'MG10');
+define('EINLADUNGSCODE', (string)($CFG['einladungscode'] ?? (getenv('EINLADUNGSCODE') ?: '')));
+define('OPENAI_API_KEY', (string)($CFG['openai_api_key'] ?? (getenv('OPENAI_API_KEY') ?: '')));
+define('OPENAI_MODEL', (string)($CFG['openai_model'] ?? 'gpt-5-mini'));
+define('DATA_DIR', (string)($CFG['data_dir'] ?? (__DIR__ . '/../api/data')));
+define('DB_FILE', DATA_DIR . '/mg10.sqlite');
+define('FILES_DIR', DATA_DIR . '/dateien');     // freigegebene Blätter
+define('EINGANG_DIR', DATA_DIR . '/eingang');   // eingereichte Uploads, noch nicht geprüft
+define('BESTAND_DIR', __DIR__ . '/../bestand'); // Grundbestand aus dem Repo
+define('MAX_UPLOAD', 6 * 1024 * 1024);
+define('ERLAUBTE_TYPEN', ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png']);
+
+// ---------------------------------------------------------------- Datenbank
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    foreach ([DATA_DIR, FILES_DIR, EINGANG_DIR] as $d) if (!is_dir($d)) mkdir($d, 0770, true);
+    // Schutz des Datenordners, auch wenn er beim Deploy ausgelassen wurde
+    if (!is_file(DATA_DIR . '/.htaccess')) @file_put_contents(DATA_DIR . '/.htaccess', "Require all denied\nDeny from all\n");
+    $pdo = new PDO('sqlite:' . DB_FILE);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+    migrieren($pdo);
+    return $pdo;
+}
+
+function migrieren(PDO $db): void
+{
+    $v = (int)$db->query('PRAGMA user_version')->fetchColumn();
+    if ($v < 1) {
+        $db->exec(<<<SQL
+        CREATE TABLE benutzer (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            pass_hash TEXT NOT NULL,
+            rolle TEXT NOT NULL DEFAULT 'schueler',      -- 'admin' | 'schueler'
+            erstellt TEXT NOT NULL,
+            letzter_login TEXT
+        );
+        CREATE TABLE einladungen (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            notiz TEXT NOT NULL DEFAULT '',
+            erstellt_von INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+            erstellt TEXT NOT NULL,
+            benutzt_von INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+            benutzt_am TEXT
+        );
+        CREATE TABLE login_versuche (
+            id INTEGER PRIMARY KEY,
+            schluessel TEXT NOT NULL,
+            zeit INTEGER NOT NULL
+        );
+        CREATE INDEX idx_login_versuche ON login_versuche(schluessel, zeit);
+        CREATE TABLE faecher (
+            id INTEGER PRIMARY KEY,
+            kuerzel TEXT NOT NULL UNIQUE,               -- LF1, DE, WISO …
+            name TEXT NOT NULL,
+            beschreibung TEXT NOT NULL DEFAULT '',
+            jahr INTEGER NOT NULL DEFAULT 1,
+            sort INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE blaetter (
+            id INTEGER PRIMARY KEY,
+            fach_id INTEGER NOT NULL REFERENCES faecher(id) ON DELETE RESTRICT,
+            titel TEXT NOT NULL,
+            thema TEXT NOT NULL DEFAULT '',
+            sort INTEGER NOT NULL DEFAULT 0,
+            datei_leer TEXT, sha_leer TEXT, typ_leer TEXT,
+            datei_loesung TEXT, sha_loesung TEXT, typ_loesung TEXT,
+            loesung_von INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+            erstellt TEXT NOT NULL
+        );
+        CREATE INDEX idx_blaetter_fach ON blaetter(fach_id, sort, titel);
+        CREATE TABLE uploads (
+            id INTEGER PRIMARY KEY,
+            benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+            original TEXT NOT NULL,
+            datei TEXT NOT NULL,
+            typ TEXT NOT NULL,
+            groesse INTEGER NOT NULL,
+            sha TEXT NOT NULL UNIQUE,
+            art TEXT NOT NULL,                            -- 'neu' | 'leer' | 'loesung'
+            fach_id INTEGER REFERENCES faecher(id) ON DELETE SET NULL,
+            blatt_id INTEGER REFERENCES blaetter(id) ON DELETE SET NULL,
+            titel TEXT NOT NULL DEFAULT '',
+            notiz TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'eingereicht',   -- eingereicht | freigegeben | abgelehnt
+            ki TEXT,                                      -- JSON-Vorschlag der KI
+            grund TEXT NOT NULL DEFAULT '',
+            erstellt TEXT NOT NULL,
+            erledigt TEXT
+        );
+        CREATE TABLE blockwochen (
+            id INTEGER PRIMARY KEY,
+            kw INTEGER NOT NULL,
+            von TEXT NOT NULL,
+            bis TEXT NOT NULL,
+            hinweis TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE stunden (
+            id INTEGER PRIMARY KEY,
+            tag INTEGER NOT NULL,          -- 1 = Montag … 5 = Freitag
+            von TEXT NOT NULL,
+            bis TEXT NOT NULL,
+            fach TEXT NOT NULL,
+            lehrer TEXT NOT NULL DEFAULT '',
+            raum TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
+        PRAGMA user_version = 1;
+        SQL);
+        grunddaten($db);
+    }
+}
+
+/** Fächer und Stundenplan 2026/27 (Block A, Grundstufe). Später im Admin-Bereich änderbar. */
+function grunddaten(PDO $db): void
+{
+    $faecher = [
+        ['LF1', 'Lernfeld 1', 'Beruf und Betrieb präsentieren: Duales Rundfunksystem, Medienstaatsvertrag, GLN-Präsentation', 10],
+        ['LF2', 'Lernfeld 2', 'Bild- und Tonaufnahmen einrichten: Kameratechnik, Optik, Akustik, Equalizer, Mischer', 20],
+        ['LF3', 'Lernfeld 3', 'Genre und Formate, TV-Programmanalyse, Bildgestaltung', 30],
+        ['LF4', 'Lernfeld 4', '', 40],
+        ['DE', 'Deutsch', 'Präsentation, DIN 5008', 50],
+        ['WISO', 'Wirtschafts- und Sozialkunde', '', 60],
+    ];
+    $st = $db->prepare('INSERT INTO faecher (kuerzel, name, beschreibung, sort) VALUES (?,?,?,?)');
+    foreach ($faecher as $f) $st->execute($f);
+
+    // Blockplan EMT 2026/27, Kennzeichen A (Grundstufe, Mediengestalter Bild und Ton)
+    $wochen = [
+        [33, '2026-08-10', '2026-08-14', ''], [36, '2026-08-31', '2026-09-04', ''], [39, '2026-09-21', '2026-09-25', ''],
+        [44, '2026-10-26', '2026-10-30', ''], [47, '2026-11-16', '2026-11-20', ''], [50, '2026-12-07', '2026-12-11', ''],
+        [2, '2027-01-11', '2027-01-15', ''], [5, '2027-02-01', '2027-02-05', ''], [9, '2027-03-01', '2027-03-05', ''],
+        [12, '2027-03-22', '2027-03-26', 'Freitag frei'], [17, '2027-04-26', '2027-04-30', ''],
+        [20, '2027-05-17', '2027-05-21', 'Montag frei'], [23, '2027-06-07', '2027-06-11', ''],
+    ];
+    $st = $db->prepare('INSERT INTO blockwochen (kw, von, bis, hinweis) VALUES (?,?,?,?)');
+    foreach ($wochen as $w) $st->execute($w);
+
+    // Wochenplan laut Untis (Woche 01.–05.02.2027)
+    $stunden = [
+        [1, '07:45', '09:15', 'LF4', 'HaCh', '3AU06'], [1, '09:30', '11:00', 'LF3', 'DrSa', '3AU06'], [1, '11:20', '13:45', 'Deutsch', 'DrSa', '3AU06'],
+        [2, '07:45', '09:15', 'LF2', 'HaCh', '3AU06'], [2, '09:30', '11:00', 'LF3', 'HaCh', '3AU06'], [2, '11:20', '12:50', 'Sport', 'WeUt', 'SH2'], [2, '13:00', '14:30', 'WiSo', 'ReSt', '3AU06'],
+        [3, '07:45', '09:15', 'LF1', 'DrSa', '3AU06'], [3, '09:30', '11:00', 'LF3', 'DrSa', '3AU06'], [3, '11:20', '12:50', 'Religion', 'BaDi', '3AU06'], [3, '13:00', '14:30', 'WiSo', 'ReSt', '3AU06'],
+        [4, '07:45', '09:15', 'LF2', 'AnBe', '3AU06'], [4, '09:30', '11:00', 'LF2', 'HaCh', '3AU06'], [4, '11:20', '12:50', 'LF4', 'HaCh', '3AU06'],
+        [5, '07:45', '09:15', 'LF2', 'HaCh', '3AU06'], [5, '09:30', '11:00', 'LF1', 'AnBe', '3AU06'], [5, '11:20', '12:50', 'LF1', 'AnBe', '3AU06'],
+    ];
+    $st = $db->prepare('INSERT INTO stunden (tag, von, bis, fach, lehrer, raum) VALUES (?,?,?,?,?,?)');
+    foreach ($stunden as $s) $st->execute($s);
+}
+
+function jetzt(): string { return date('Y-m-d H:i:s'); }
+
+function einstellung(string $k, ?string $neu = null): ?string
+{
+    if ($neu !== null) {
+        db()->prepare('INSERT INTO einstellungen (schluessel, wert) VALUES (?,?) ON CONFLICT(schluessel) DO UPDATE SET wert = excluded.wert')->execute([$k, $neu]);
+        return $neu;
+    }
+    $st = db()->prepare('SELECT wert FROM einstellungen WHERE schluessel = ?');
+    $st->execute([$k]);
+    $w = $st->fetchColumn();
+    return $w === false ? null : (string)$w;
+}
+
+// ---------------------------------------------------------------- Sitzung, Anmeldung
+
+function app_pfad(): string
+{
+    $p = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return $p === '' ? '/' : $p . '/';
+}
+
+function session_starten(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) return;
+    $tage = 60 * 60 * 24 * 60;
+    session_set_cookie_params([
+        'lifetime' => $tage,
+        'path' => app_pfad(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    ]);
+    ini_set('session.gc_maxlifetime', (string)$tage);
+    $sessDir = DATA_DIR . '/sessions';
+    if (!is_dir($sessDir)) @mkdir($sessDir, 0770, true);
+    if (is_dir($sessDir) && is_writable($sessDir)) session_save_path($sessDir);
+    session_name('mg10');
+    session_start();
+}
+
+function benutzer(): ?array
+{
+    static $u = false;
+    if ($u !== false) return $u;
+    session_starten();
+    $id = (int)($_SESSION['benutzer'] ?? 0);
+    if (!$id) return $u = null;
+    $st = db()->prepare('SELECT id, name, email, rolle FROM benutzer WHERE id = ?');
+    $st->execute([$id]);
+    return $u = ($st->fetch() ?: null);
+}
+
+function ist_admin(): bool { return (benutzer()['rolle'] ?? '') === 'admin'; }
+
+function csrf_token(): string
+{
+    session_starten();
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    return $_SESSION['csrf'];
+}
+
+function csrf_feld(): string { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
+
+function csrf_pruefen(): void
+{
+    if (!hash_equals(csrf_token(), (string)($_POST['csrf'] ?? ''))) {
+        http_response_code(400);
+        exit('Sitzung abgelaufen. Bitte die Seite neu laden.');
+    }
+}
+
+function zu_viele_versuche(string $email): bool
+{
+    $grenze = time() - 15 * 60;
+    db()->prepare('DELETE FROM login_versuche WHERE zeit < ?')->execute([$grenze - 3600]);
+    $st = db()->prepare('SELECT COUNT(*) FROM login_versuche WHERE schluessel IN (?, ?) AND zeit >= ?');
+    $st->execute(['ip:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 'mail:' . $email, $grenze]);
+    return (int)$st->fetchColumn() >= 8;
+}
+
+function fehlversuch(string $email): void
+{
+    $st = db()->prepare('INSERT INTO login_versuche (schluessel, zeit) VALUES (?, ?)');
+    $st->execute(['ip:' . ($_SERVER['REMOTE_ADDR'] ?? ''), time()]);
+    $st->execute(['mail:' . $email, time()]);
+}
+
+function anmelden(string $email, string $passwort): void
+{
+    $email = mb_strtolower(trim($email));
+    if (zu_viele_versuche($email)) throw new RuntimeException('Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    $st = db()->prepare('SELECT id, pass_hash FROM benutzer WHERE email = ?');
+    $st->execute([$email]);
+    $u = $st->fetch();
+    if (!$u || !password_verify($passwort, $u['pass_hash'])) {
+        fehlversuch($email);
+        usleep(500000);
+        throw new RuntimeException('E-Mail oder Passwort stimmt nicht.');
+    }
+    if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) {
+        db()->prepare('UPDATE benutzer SET pass_hash = ? WHERE id = ?')->execute([password_hash($passwort, PASSWORD_DEFAULT), $u['id']]);
+    }
+    db()->prepare('UPDATE benutzer SET letzter_login = ? WHERE id = ?')->execute([jetzt(), $u['id']]);
+    session_starten();
+    session_regenerate_id(true);
+    $_SESSION['benutzer'] = (int)$u['id'];
+}
+
+function registrieren(string $name, string $email, string $passwort, string $code): void
+{
+    $db = db();
+    $email = mb_strtolower(trim($email));
+    $name = trim($name);
+    if (zu_viele_versuche($email)) throw new RuntimeException('Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    $erstes = !(int)$db->query('SELECT COUNT(*) FROM benutzer')->fetchColumn();
+    $einladung = null;
+    if ($erstes) {
+        // Das allererste Konto braucht den Start-Code aus dem Secret EINLADUNGSCODE und wird Admin.
+        if (EINLADUNGSCODE === '') throw new RuntimeException('Es ist noch kein Start-Code eingerichtet (Secret EINLADUNGSCODE).');
+        if (!hash_equals(code_normal(EINLADUNGSCODE), code_normal($code))) { fehlversuch($email); throw new RuntimeException('Einladungscode stimmt nicht.'); }
+    } else {
+        $st = $db->prepare('SELECT id FROM einladungen WHERE code = ? AND benutzt_von IS NULL');
+        $st->execute([code_normal($code)]);
+        $einladung = $st->fetchColumn();
+        if (!$einladung) { fehlversuch($email); throw new RuntimeException('Einladungscode ungültig oder schon benutzt.'); }
+    }
+    if ($name === '') throw new RuntimeException('Bitte deinen Namen eingeben.');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Bitte eine gültige E-Mail-Adresse eingeben.');
+    if (mb_strlen($passwort) < 8) throw new RuntimeException('Das Passwort braucht mindestens 8 Zeichen.');
+    $st = $db->prepare('SELECT 1 FROM benutzer WHERE email = ?');
+    $st->execute([$email]);
+    if ($st->fetchColumn()) throw new RuntimeException('Für diese E-Mail gibt es schon ein Konto.');
+
+    $db->beginTransaction();
+    $db->prepare('INSERT INTO benutzer (name, email, pass_hash, rolle, erstellt, letzter_login) VALUES (?,?,?,?,?,?)')
+        ->execute([$name, $email, password_hash($passwort, PASSWORD_DEFAULT), $erstes ? 'admin' : 'schueler', jetzt(), jetzt()]);
+    $id = (int)$db->lastInsertId();
+    if ($einladung) {
+        $st = $db->prepare('UPDATE einladungen SET benutzt_von = ?, benutzt_am = ? WHERE id = ? AND benutzt_von IS NULL');
+        $st->execute([$id, jetzt(), $einladung]);
+        if ($st->rowCount() !== 1) { $db->rollBack(); throw new RuntimeException('Der Code wurde gerade benutzt.'); }
+    }
+    $db->commit();
+    session_starten();
+    session_regenerate_id(true);
+    $_SESSION['benutzer'] = $id;
+}
+
+function code_normal(string $code): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code)); }
+
+/** Neuer Code ohne verwechselbare Zeichen, z. B. K7QM4XPA. */
+function code_erzeugen(): string
+{
+    $z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $c = '';
+    for ($i = 0; $i < 8; $i++) $c .= $z[random_int(0, strlen($z) - 1)];
+    return $c;
+}
+
+// ---------------------------------------------------------------- Hilfen
+
+function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+function weiter(string $ziel): never
+{
+    header('Location: ' . $ziel, true, 303);
+    exit;
+}
+
+function meldung(?string $text = null, string $art = 'ok'): ?array
+{
+    session_starten();
+    if ($text !== null) { $_SESSION['meldung'] = [$art, $text]; return null; }
+    $m = $_SESSION['meldung'] ?? null;
+    unset($_SESSION['meldung']);
+    return $m;
+}
+
+function datum_kurz(string $d): string
+{
+    $t = strtotime($d);
+    return $t ? date('d.m.', $t) : $d;
+}
+
+function groesse(int $b): string
+{
+    return $b >= 1048576 ? number_format($b / 1048576, 1, ',', '') . ' MB' : max(1, (int)round($b / 1024)) . ' KB';
+}
+
+function faecher(): array
+{
+    return db()->query('SELECT f.*, (SELECT COUNT(*) FROM blaetter b WHERE b.fach_id = f.id) AS anzahl FROM faecher f ORDER BY sort, name')->fetchAll();
+}
+
+function fach(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM faecher WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+function blatt(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM blaetter WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/** Prüfsumme schon vorhanden? Gibt eine Beschreibung zurück oder null. */
+function dublette(string $sha): ?string
+{
+    $st = db()->prepare('SELECT b.titel, f.name FROM blaetter b JOIN faecher f ON f.id = b.fach_id WHERE b.sha_leer = ? OR b.sha_loesung = ?');
+    $st->execute([$sha, $sha]);
+    if ($r = $st->fetch()) return '„' . $r['titel'] . '“ (' . $r['name'] . ')';
+    $st = db()->prepare("SELECT original, status FROM uploads WHERE sha = ? AND status != 'abgelehnt'");
+    $st->execute([$sha]);
+    if ($r = $st->fetch()) return 'einem Upload, der schon ' . ($r['status'] === 'eingereicht' ? 'auf Prüfung wartet' : 'freigegeben ist');
+    return null;
+}
+
+/** Datei in den Ablageordner legen; Name aus Prüfsumme, damit nichts doppelt liegt. */
+function ablegen(string $quelle, string $sha, string $endung, bool $verschieben): string
+{
+    $name = substr($sha, 0, 24) . '.' . $endung;
+    $ziel = FILES_DIR . '/' . $name;
+    if (!is_file($ziel)) {
+        $ok = $verschieben ? rename($quelle, $ziel) : copy($quelle, $ziel);
+        if (!$ok) throw new RuntimeException('Datei konnte nicht gespeichert werden.');
+    } elseif ($verschieben) {
+        @unlink($quelle);
+    }
+    return $name;
+}
+
+function dateityp(string $pfad): ?string
+{
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($pfad) ?: '';
+    return isset(ERLAUBTE_TYPEN[$mime]) ? $mime : null;
+}

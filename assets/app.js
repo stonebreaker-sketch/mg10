@@ -1,0 +1,66 @@
+// MG10: kleine Helfer für Formulare und die App-Installation.
+(() => {
+  // Upload: Felder passend zur gewählten Art zeigen, nur Blätter anbieten, bei denen etwas fehlt
+  const form = document.getElementById('uploadForm');
+  if (form) {
+    const blattSel = form.querySelector('select[name="blatt_id"]');
+    const zeigen = () => {
+      const art = form.querySelector('input[name="art"]:checked')?.value || 'neu';
+      form.querySelectorAll('[data-fuer]').forEach((el) => {
+        const an = el.dataset.fuer.split(' ').includes(art);
+        el.hidden = !an;
+        el.querySelectorAll('input, select').forEach((i) => { i.disabled = !an; });
+      });
+      if (blattSel) {
+        [...blattSel.options].forEach((o) => {
+          if (!o.value) return;
+          const fehlt = art === 'loesung' ? o.dataset.loesung === '0' : o.dataset.leer === '0';
+          o.hidden = !fehlt;
+          o.disabled = !fehlt;
+        });
+        if (blattSel.selectedOptions[0]?.disabled) blattSel.value = '';
+      }
+      form.querySelector('select[name="fach_id"]').required = art === 'neu';
+      form.querySelector('input[name="titel"]').required = art === 'neu';
+      if (blattSel) blattSel.required = art !== 'neu';
+      const lesbar = form.querySelector('input[name="lesbar"]');
+      if (lesbar) lesbar.required = art === 'loesung';
+    };
+    form.querySelectorAll('input[name="art"]').forEach((r) => r.addEventListener('change', zeigen));
+    zeigen();
+    const datei = form.querySelector('input[type="file"]');
+    form.addEventListener('submit', (e) => {
+      const f = datei.files[0];
+      if (f && f.size > 6 * 1024 * 1024) {
+        e.preventDefault();
+        alert('Die Datei ist größer als 6 MB. Bitte verkleinern.');
+        return;
+      }
+      const knopf = form.querySelector('button');
+      knopf.disabled = true;
+      knopf.textContent = 'Wird hochgeladen …';
+    });
+  }
+
+  // Admin: Freigabe-Formular je nach Ziel
+  document.querySelectorAll('form.freigabe').forEach((f) => {
+    const sel = f.querySelector('[data-ziel]');
+    const zeigen = () => f.querySelectorAll('[data-ziel-fuer]').forEach((el) => {
+      const an = el.dataset.zielFuer.split(' ').includes(sel.value);
+      el.hidden = !an;
+      el.querySelectorAll('input, select').forEach((i) => { i.disabled = !an; });
+    });
+    sel.addEventListener('change', zeigen);
+    zeigen();
+  });
+
+  document.querySelectorAll('form[data-frage]').forEach((f) => f.addEventListener('submit', (e) => {
+    if (!confirm(f.dataset.frage)) e.preventDefault();
+  }));
+  document.querySelectorAll('select[data-auto]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
+  document.querySelectorAll('[data-warten]').forEach((b) => b.form.addEventListener('submit', () => {
+    setTimeout(() => { b.disabled = true; b.textContent = b.dataset.warten; }, 0);
+  }));
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

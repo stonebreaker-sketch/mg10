@@ -1,0 +1,82 @@
+# Push auf main -> per SFTP zu IONOS nach /public/mg10 (https://stonebreaker-photography.com/mg10).
+# Repository-Secrets (Settings -> Secrets and variables -> Actions):
+#   SFTP_HOST, SFTP_USER, SFTP_PASSWORD   wie bei den anderen Projekten
+#   EINLADUNGSCODE                        Pflicht: Start-Code für das allererste Konto (wird Admin)
+#   OPENAI_API_KEY                        optional: KI-Vorschläge im Eingang
+#   SFTP_PORT, SFTP_PATH                  optional (Standard 22 und /public/mg10)
+
+name: Auf IONOS hochladen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SFTP_HOST: ${{ secrets.SFTP_HOST }}
+      SFTP_USER: ${{ secrets.SFTP_USER }}
+      SFTP_PATH: ${{ secrets.SFTP_PATH || '/public/mg10' }}
+      SFTP_PORT: ${{ secrets.SFTP_PORT }}
+      LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+      EINLADUNGSCODE: ${{ secrets.EINLADUNGSCODE }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prüfen, ob alle Secrets eingetragen sind
+        run: |
+          missing=0
+          for v in SFTP_HOST SFTP_USER LFTP_PASSWORD EINLADUNGSCODE; do
+            if [ -z "${!v}" ]; then
+              name=$v; [ "$v" = LFTP_PASSWORD ] && name=SFTP_PASSWORD
+              echo "::error::Secret $name fehlt (Settings → Secrets and variables → Actions)"; missing=1
+            fi
+          done
+          [ -z "$OPENAI_API_KEY" ] && echo "::notice::OPENAI_API_KEY fehlt: die App läuft, nur ohne KI-Vorschläge."
+          exit $missing
+
+      - name: PHP einrichten
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: PHP-Dateien prüfen
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Upload-Ordner bauen (ohne Daten und Repo-Dateien), config.php aus den Secrets
+        run: |
+          mkdir -p build
+          tar --exclude=./.git --exclude=./.github --exclude=./build --exclude=./api/data \
+              --exclude=./README.md --exclude=./config.sample.php --exclude=./config.php \
+              -cf - . | tar -C build -xf -
+          mkdir -p build/api/data && cp api/data/.htaccess build/api/data/.htaccess
+          php -r 'file_put_contents("build/config.php", "<?php\nreturn " . var_export(["einladungscode" => (string)getenv("EINLADUNGSCODE"), "openai_api_key" => (string)getenv("OPENAI_API_KEY")], true) . ";\n");'
+
+      - name: SFTP-Server prüfen
+        run: |
+          H=$(printf '%s' "$SFTP_HOST" | tr -d ' \t\r\n' | sed -E 's#^[a-z]+://##; s#/.*$##; s#:[0-9]+$##')
+          echo "SFTP_HOST=$H" >> "$GITHUB_ENV"
+          if getent hosts "$H" >/dev/null; then echo "Server gefunden."; else echo "::error::Der Servername aus SFTP_HOST wurde nicht gefunden."; exit 1; fi
+
+      - name: lftp installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Per SFTP zu IONOS hochladen
+        # Grundbestand (26 MB) nur hochladen, wenn neu oder geändert (Größe). Ohne --delete und ohne api/data: Datenbank, Uploads und Blätter auf dem Server bleiben unangetastet
+        run: |
+          lftp -c "
+            set sftp:auto-confirm yes;
+            set net:max-retries 3;
+            set net:timeout 30;
+            open --env-password -u '$SFTP_USER' -p ${SFTP_PORT:-22} sftp://$SFTP_HOST;
+            mkdir -p -f '$SFTP_PATH';
+            mirror -R --parallel=8 --verbose --exclude-glob .DS_Store --exclude ^bestand/ --exclude api/data/dateien/ --exclude api/data/eingang/ --exclude api/data/sessions/ --exclude-glob '*.sqlite*' build/ '$SFTP_PATH';
+            mirror -R --parallel=4 --verbose --ignore-time build/bestand/ '$SFTP_PATH/bestand';
+          "

@@ -1,0 +1,4 @@
+config.php
+api/data/*
+!api/data/.htaccess
+.DS_Store
