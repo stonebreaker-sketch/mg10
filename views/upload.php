@@ -9,13 +9,10 @@ $daten = [
 ?>
 <script>window.MG10 = <?= json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 
-<label class="ablage karte" id="ablage">
-    <input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden>
-    <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
-    <strong>Blätter auswählen</strong>
-    <small>PDF, JPG oder PNG, je höchstens 6 MB. Mehrere auf einmal gehen.<?= OPENAI_API_KEY !== '' ? ' Die App erkennt Lernfeld, Titel und ob das Blatt ausgefüllt ist.' : '' ?></small>
-</label>
 
+
+<div class="upload-flaeche">
+<p class="hinweis klein mitte upload-oben">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
 <div class="leiste" id="leiste" hidden></div>
 <div id="karten"></div>
 
@@ -23,8 +20,14 @@ $daten = [
     <span id="abschlussText"></span>
     <button type="button" class="knopf haupt" id="alleSpeichern">Beenden und speichern</button>
 </div>
+<label class="ablage karte" id="ablage">
+    <input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden>
+    <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
+    <strong>Blätter auswählen</strong>
+    <small>PDF, JPG oder PNG, je höchstens 6 MB. Mehrere auf einmal gehen.<?= OPENAI_API_KEY !== '' ? ' Die App erkennt Lernfeld, Titel und ob das Blatt ausgefüllt ist.' : '' ?></small>
+</label>
+</div>
 
-<p class="hinweis klein mitte">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
 
 <?php if ($meine): ?>
 <h2 class="abschnitt">Meine Uploads</h2>

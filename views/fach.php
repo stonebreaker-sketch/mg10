@@ -3,7 +3,8 @@
     <div>
         <span class="fach-kuerzel"><?= e($fach['kuerzel']) ?></span>
         <?php if ($fach['beschreibung']): ?><p><?= e($fach['beschreibung']) ?></p><?php endif ?>
-        <small><?= count($blaetter) ?> <?= count($blaetter) === 1 ? 'Blatt' : 'Blätter' ?></small>
+        <?php $zuletzt = $blaetter ? max(array_map(fn($b) => ($b['geaendert'] ?? '') ?: $b['erstellt'], $blaetter)) : null; ?>
+        <small><?= count($blaetter) ?> <?= count($blaetter) === 1 ? 'Blatt' : 'Blätter' ?><?= $zuletzt ? ' · aktualisiert ' . e(wann($zuletzt)) : '' ?></small>
     </div>
 </section>
 

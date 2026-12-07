@@ -36,65 +36,27 @@ $terminKarte = function (array $t) use ($ich): string {
 </section>
 <?php endif ?>
 
-<div class="plan">
-    <div class="tagwahl" role="tablist" aria-label="Tag wählen">
-        <?php foreach ($tage as $nr => [$kurz, $lang]): $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null;
-            $tt = $datum ? ($termineTag[$datum] ?? []) : [];
-            $ka = (bool)array_filter($tt, fn($t) => $t['art'] === 'klassenarbeit'); ?>
-        <label class="tagchip<?= $datum === $heute ? ' heute' : '' ?>">
-            <input type="radio" name="tag" value="<?= $nr ?>" <?= $nr === $wahl ? 'checked' : '' ?> aria-label="<?= $lang ?>">
-            <span><?= $kurz ?></span>
-            <?php if ($datum): ?><strong><?= date('j', strtotime($datum)) ?></strong><?php endif ?>
-            <?php if ($tt): ?><i class="punkt<?= $ka ? ' rot' : '' ?>" title="<?= count($tt) ?> Termin(e)"></i><?php endif ?>
-        </label>
-        <?php endforeach ?>
-    </div>
-
-    <div class="tage">
-        <?php foreach ($tage as $nr => [$kurz, $lang]): $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null;
-            $tt = $datum ? ($termineTag[$datum] ?? []) : []; ?>
-        <section class="tag" data-tag="<?= $nr ?>">
-            <h3><?= $lang ?><?php if ($datum): ?><small><?= date('d.m.', strtotime($datum)) ?></small><?php endif ?></h3>
-            <?php foreach ($tt as $t) echo $terminKarte($t); ?>
-            <?php if (empty($proTag[$nr])): ?><div class="karte leer-hinweis"><p>Kein Unterricht.</p></div><?php endif ?>
-            <?php foreach ($proTag[$nr] ?? [] as $s):
-                $laeuft = $datum === $heute && $s['von'] <= $jetztZeit && $jetztZeit < $s['bis'];
-                $k = fach_schluessel($s['fach']);
-                $faellt = $ka = false;
-                foreach ($tt as $t) if ($t['fach'] !== '' && fach_schluessel($t['fach']) === $k) { if ($t['art'] === 'ausfall') $faellt = true; if ($t['art'] === 'klassenarbeit') $ka = true; } ?>
-            <div class="stunde<?= $laeuft ? ' laeuft' : '' ?><?= $faellt ? ' faellt' : '' ?>" style="<?= fach_stil($s['fach']) ?>">
-                <div class="stunde-zeit"><strong><?= e($s['von']) ?></strong><small><?= e($s['bis']) ?></small></div>
-                <div class="stunde-block">
-                    <span class="fach-ico"><?= fach_symbol($s['fach']) ?></span>
-                    <span class="text">
-                        <strong><?= e($s['fach']) ?></strong>
-                        <?php if (str_starts_with($k, 'LF') && isset($namen[$k])): ?><small class="lf-name"><?= e($namen[$k]) ?></small><?php endif ?>
-                        <span class="angaben"><span><?= ui_symbol('person', 'ico mini') ?><?= e($s['lehrer']) ?></span><?php if ($s['raum']): ?><span><?= ui_symbol('ort', 'ico mini') ?><?= e($s['raum']) ?></span><?php endif ?></span>
-                    </span>
-                    <?php if ($faellt): ?><span class="jetzt-marke grau">fällt aus</span>
-                    <?php elseif ($ka): ?><span class="jetzt-marke rot">Arbeit</span>
-                    <?php elseif ($laeuft): ?><span class="jetzt-marke">jetzt</span><?php endif ?>
-                </div>
-            </div>
-            <?php endforeach ?>
-        </section>
-        <?php endforeach ?>
-    </div>
-</div>
-
 <?php
-// Raster für große Bildschirme: Zeilen sind Zeitfenster, damit alle Tage bündig stehen
+// Raster: Zeilen sind Zeitfenster, damit alle Tage bündig stehen. Zoom in drei Stufen (Knöpfe oder zwei Finger).
 $slots = array_values(array_unique(array_column($stunden, 'von')));
 sort($slots);
 $hatTermine = false;
 if ($start) foreach ($tage as $nr => $_) if (!empty($termineTag[date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start))])) $hatTermine = true;
 $ersteZeile = $hatTermine ? 3 : 2;
 ?>
-<div class="raster" aria-hidden="true">
+<div class="zoomleiste">
+    <span>Wochenplan</span>
+    <div class="zoomknoepfe" role="group" aria-label="Zoom">
+        <button type="button" class="knopf pille rund" data-zoom="-1" aria-label="Verkleinern">−</button>
+        <button type="button" class="knopf pille rund" data-zoom="1" aria-label="Vergrößern">+</button>
+    </div>
+</div>
+<div class="raster-huelle" data-stufe="3">
+<div class="raster">
     <div class="raster-ecke" style="grid-row:1;grid-column:1"></div>
     <?php foreach ($tage as $nr => [$kurz, $lang]): $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null; ?>
-    <div class="raster-kopf<?= $datum === $heute ? ' heute' : '' ?>" style="grid-row:1;grid-column:<?= $nr + 1 ?>"><strong><?= $lang ?></strong><?php if ($datum): ?><small><?= date('d.m.', strtotime($datum)) ?></small><?php endif ?></div>
-    <?php if ($hatTermine): ?><div class="raster-termine" style="grid-row:2;grid-column:<?= $nr + 1 ?>"><?php foreach ($termineTag[$datum] ?? [] as $t) echo $terminKarte($t); ?></div><?php endif ?>
+    <div class="raster-kopf<?= $datum === $heute ? ' heute' : '' ?>" style="grid-row:1;grid-column:<?= $nr + 1 ?>"><strong><span class="lang"><?= $lang ?></span><span class="kurz"><?= $kurz ?></span></strong><?php if ($datum): ?><small><span class="lang"><?= date('d.m.', strtotime($datum)) ?></span><span class="kurz"><?= date('j.', strtotime($datum)) ?></span></small><?php endif ?></div>
+    <?php if ($hatTermine): ?><div class="raster-termine" style="grid-row:2;grid-column:<?= $nr + 1 ?>"><?php foreach ($termineTag[$datum] ?? [] as $t): [$tn, $tf, $th] = TERMIN_ARTEN[$t['art']] ?? TERMIN_ARTEN['info']; ?><span class="termin-mini" style="--t:<?= $tf ?>;--th:<?= $th ?>"><?= e($t['art'] === 'klassenarbeit' ? 'Arbeit' : $tn) ?></span><?php echo $terminKarte($t); endforeach ?></div><?php endif ?>
     <?php endforeach ?>
     <?php foreach ($slots as $i => $von): ?>
     <div class="raster-zeit" style="grid-row:<?= $ersteZeile + $i ?>;grid-column:1"><strong><?= e($von) ?></strong></div>
@@ -116,9 +78,12 @@ $ersteZeile = $hatTermine ? 3 : 2;
         <strong><?= e($s['fach']) ?><?php if ($faellt): ?> <em class="marke-mini grau">fällt aus</em><?php elseif ($ka): ?> <em class="marke-mini rot">Arbeit</em><?php elseif ($laeuft): ?> <em class="marke-mini">jetzt</em><?php endif ?></strong>
         <?php if (str_starts_with($k, 'LF') && isset($namen[$k])): ?><small class="lf-name"><?= e($namen[$k]) ?></small><?php endif ?>
         <span class="angaben"><span><?= ui_symbol('person', 'ico mini') ?><?= e($s['lehrer']) ?></span><?php if ($s['raum']): ?><span><?= ui_symbol('ort', 'ico mini') ?><?= e($s['raum']) ?></span><?php endif ?></span>
+        <small class="lehrer-kurz"><?= e($s['lehrer']) ?></small>
     </div>
     <?php endforeach ?>
 </div>
+</div>
+<p class="fussnote zoomhinweis">Mit zwei Fingern oder mit − und + zoomen.</p>
 
 <h2 class="abschnitt">Termine und Änderungen</h2>
 <?php if ($alleTermine): ?>

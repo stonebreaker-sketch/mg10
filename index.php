@@ -128,10 +128,6 @@ switch ($seite) {
             $treffer = $st->fetchAll();
         }
         $faecherListe = faecher();
-        $st = db()->prepare('SELECT * FROM blockwochen WHERE bis >= ? ORDER BY von LIMIT 1');
-        $st->execute([date('Y-m-d')]);
-        $naechste = $st->fetch() ?: null;
-        $bald = termine(date('Y-m-d'), date('Y-m-d', strtotime('+14 days')), 5);
         $titel = 'Lernfelder';
         $view = 'start';
         $tab = 'start';

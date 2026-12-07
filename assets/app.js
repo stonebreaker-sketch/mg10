@@ -106,4 +106,36 @@
   }));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themaAnwenden);
   themaAnwenden();
+  // Stundenplan-Zoom: drei Stufen, per Knopf oder mit zwei Fingern
+  const huelle = document.querySelector('.raster-huelle');
+  if (huelle) {
+    const knopfMinus = document.querySelector('[data-zoom="-1"]');
+    const knopfPlus = document.querySelector('[data-zoom="1"]');
+    let gemerkt = null;
+    try { gemerkt = parseInt(localStorage.getItem('mg10-zoom'), 10); } catch (_) {}
+    let stufe = gemerkt >= 1 && gemerkt <= 3 ? gemerkt : (innerWidth < 600 ? 1 : innerWidth < 900 ? 2 : 3);
+    const setzen = (n, merken) => {
+      stufe = Math.max(1, Math.min(3, n));
+      huelle.dataset.stufe = String(stufe);
+      knopfMinus.disabled = stufe === 1;
+      knopfPlus.disabled = stufe === 3;
+      if (merken) try { localStorage.setItem('mg10-zoom', String(stufe)); } catch (_) {}
+      const heute = huelle.querySelector('.raster-kopf.heute');
+      if (heute && stufe > 1) huelle.scrollLeft = Math.max(0, heute.offsetLeft - 70);
+    };
+    knopfMinus.addEventListener('click', () => setzen(stufe - 1, true));
+    knopfPlus.addEventListener('click', () => setzen(stufe + 1, true));
+    let start = 0;
+    const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    huelle.addEventListener('touchstart', (e) => { if (e.touches.length === 2) start = abstand(e.touches); }, { passive: true });
+    huelle.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !start) return;
+      e.preventDefault();
+      const r = abstand(e.touches) / start;
+      if (r > 1.25) { setzen(stufe + 1, true); start = abstand(e.touches); }
+      else if (r < 0.8) { setzen(stufe - 1, true); start = abstand(e.touches); }
+    }, { passive: false });
+    huelle.addEventListener('touchend', () => { start = 0; });
+    setzen(stufe, false);
+  }
 })();

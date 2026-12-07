@@ -62,8 +62,8 @@ function admin_aktion(string $aktion, array $ich): string
                 if ($b['datei_' . $ziel]) throw new RuntimeException('Dieses Blatt hat schon eine ' . ($ziel === 'leer' ? 'leere Fassung' : 'Lösung') . '. Erst dort entfernen.');
                 $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
                 $sql = $ziel === 'leer'
-                    ? 'UPDATE blaetter SET datei_leer = ?, sha_leer = ?, typ_leer = ? WHERE id = ?'
-                    : 'UPDATE blaetter SET datei_loesung = ?, sha_loesung = ?, typ_loesung = ?, loesung_von = ' . (int)$u['benutzer_id'] . ' WHERE id = ?';
+                    ? "UPDATE blaetter SET datei_leer = ?, sha_leer = ?, typ_leer = ?, geaendert = " . $db->quote(jetzt()) . " WHERE id = ?"
+                    : "UPDATE blaetter SET datei_loesung = ?, sha_loesung = ?, typ_loesung = ?, geaendert = " . $db->quote(jetzt()) . ", loesung_von = " . (int)$u['benutzer_id'] . ' WHERE id = ?';
                 $db->prepare($sql)->execute([$datei, $u['sha'], $u['typ'], $b['id']]);
                 $blattId = (int)$b['id'];
             } else {
@@ -193,7 +193,7 @@ function admin_aktion(string $aktion, array $ich): string
             $fachId = (int)($_POST['fach_id'] ?? 0);
             $titel = trim((string)($_POST['titel'] ?? ''));
             if (!fach($fachId) || $titel === '') throw new RuntimeException('Fach und Titel sind nötig.');
-            $db->prepare('UPDATE blaetter SET fach_id = ?, titel = ?, thema = ?, sort = ? WHERE id = ?')
+            $db->prepare("UPDATE blaetter SET fach_id = ?, titel = ?, thema = ?, sort = ?, geaendert = " . $db->quote(jetzt()) . " WHERE id = ?")
                 ->execute([$fachId, $titel, trim((string)($_POST['thema'] ?? '')), (int)($_POST['sort'] ?? 0), $id]);
             meldung('Gespeichert.');
             return './?s=fach&id=' . $fachId;

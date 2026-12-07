@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 const FARBEN = [
-    'LF1' => ['#c25b78', '#fbe6ec'],  // Präsentation: Himbeere
-    'LF2' => ['#4f86c6', '#e3eefa'],  // Kamera und Ton: Blau
-    'LF3' => ['#7d68c4', '#ece8fa'],  // Film und Formate: Violett
-    'LF4' => ['#3f9a86', '#dff3ee'],  // Schnitt: Türkis
-    'DE'  => ['#c4893a', '#fbefdc'],  // Deutsch: Orange
-    'WISO' => ['#5c9a5c', '#e6f2e4'], // WiSo: Grün
-    'SPORT' => ['#c9645a', '#fae6e3'],
-    'RELIGION' => ['#9c7a4f', '#f3ece1'],
+    'LF1' => ['#c2456f', '#f9d5e0'],  // Präsentation: Himbeere
+    'LF2' => ['#2f72c0', '#cfe2f8'],  // Kamera und Ton: Blau
+    'LF3' => ['#6d4fc4', '#e0d6f8'],  // Film und Formate: Violett
+    'LF4' => ['#16866f', '#c6ede1'],  // Schnitt: Türkis
+    'DE'  => ['#b86e12', '#f9e0bd'],  // Deutsch: Orange
+    'WISO' => ['#3e8a3e', '#d5edcf'], // WiSo: Grün
+    'SPORT' => ['#c0453a', '#f8d3ce'],
+    'RELIGION' => ['#8a6436', '#eedfc8'],
 ];
 
 const SYMBOLE = [

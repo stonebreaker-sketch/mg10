@@ -184,6 +184,12 @@ function migrieren(PDO $db): void
         $db->exec("ALTER TABLE benutzer ADD COLUMN ueber TEXT NOT NULL DEFAULT ''");
         $db->exec('PRAGMA user_version = 5');
     }
+    if ($v < 6) {
+        // v6: Zeitpunkt der letzten Änderung je Blatt (für „aktualisiert“ in der Fächerübersicht)
+        $db->exec("ALTER TABLE blaetter ADD COLUMN geaendert TEXT NOT NULL DEFAULT ''");
+        $db->exec('UPDATE blaetter SET geaendert = erstellt');
+        $db->exec('PRAGMA user_version = 6');
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -419,6 +425,15 @@ function registrieren(string $name, string $email, string $passwort, string $cod
 }
 
 function klassencode_anzeige(string $c): string { return $c === '' ? '' : substr($c, 0, 4) . '-' . substr($c, 4); }
+/** „heute“, „gestern“, „vor 3 Tagen“ oder Datum */
+function wann(?string $zeit): string
+{
+    if (!$zeit) return '';
+    $t = strtotime(substr($zeit, 0, 10));
+    $tage = (int)round((strtotime(date('Y-m-d')) - $t) / 86400);
+    return match (true) { $tage <= 0 => 'heute', $tage === 1 => 'gestern', $tage < 7 => 'vor ' . $tage . ' Tagen', default => date('d.m.Y', $t) };
+}
+
 function klassengroesse(): int { return max(1, (int)(einstellung('klassengroesse') ?? 10)); }
 
 function code_normal(string $code): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code)); }
@@ -464,7 +479,7 @@ function groesse(int $b): string
 
 function faecher(): array
 {
-    return db()->query('SELECT f.*, (SELECT COUNT(*) FROM blaetter b WHERE b.fach_id = f.id) AS anzahl FROM faecher f ORDER BY sort, name')->fetchAll();
+    return db()->query("SELECT f.*, (SELECT COUNT(*) FROM blaetter b WHERE b.fach_id = f.id) AS anzahl, (SELECT MAX(COALESCE(NULLIF(b.geaendert, ''), b.erstellt)) FROM blaetter b WHERE b.fach_id = f.id) AS aktualisiert FROM faecher f ORDER BY sort, name")->fetchAll();
 }
 
 function fach(int $id): ?array
