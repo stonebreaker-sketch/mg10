@@ -1,10 +1,11 @@
 <?php
 $bereiche = ['eingang' => 'Eingang', 'einladungen' => 'Einladungen', 'benutzer' => 'Konten', 'faecher' => 'Fächer', 'bestand' => 'Grundbestand'];
+$bereichIco = ['eingang' => 'eingang', 'einladungen' => 'einladung', 'benutzer' => 'konten', 'faecher' => 'faecher', 'bestand' => 'bestand'];
 $artText = ['neu' => 'Neues Blatt', 'leer' => 'Leere Fassung', 'loesung' => 'Lösung'];
 ?>
 <?php if ($bereich !== 'blatt'): ?>
 <nav class="unternav">
-    <?php foreach ($bereiche as $k => $n): ?><a href="./?s=admin&amp;b=<?= $k ?>" class="<?= $bereich === $k || ($k === 'eingang' && !isset($bereiche[$bereich])) ? 'aktiv' : '' ?>"><?= $n ?><?= $k === 'eingang' && !empty($daten['offen']) ? ' (' . count($daten['offen']) . ')' : '' ?></a><?php endforeach ?>
+    <?php foreach ($bereiche as $k => $n): ?><a href="./?s=admin&amp;b=<?= $k ?>" class="<?= $bereich === $k || ($k === 'eingang' && !isset($bereiche[$bereich])) ? 'aktiv' : '' ?>"><?= ui_symbol($bereichIco[$k], 'ico mini') ?><?= $n ?><?= $k === 'eingang' && !empty($daten['offen']) ? ' <b class="zaehler">' . count($daten['offen']) . '</b>' : '' ?></a><?php endforeach ?>
 </nav>
 <?php endif ?>
 
@@ -45,7 +46,7 @@ case 'einladungen': ?>
     <?php foreach ([...$daten['faecher'], ['id' => 0, 'kuerzel' => '', 'name' => '', 'beschreibung' => '', 'sort' => 100, 'anzahl' => 0]] as $f): ?>
     <form method="post" class="karte formular">
         <?= csrf_feld() ?><input type="hidden" name="aktion" value="fach"><input type="hidden" name="id" value="<?= (int)$f['id'] ?>">
-        <?php if (!$f['id']): ?><strong>Neues Fach</strong><?php endif ?>
+        <?php if (!$f['id']): ?><strong>Neues Fach</strong><?php else: ?><div class="fachzeile" style="<?= fach_stil($f['kuerzel']) ?>"><span class="fach-ico"><?= fach_symbol($f['kuerzel']) ?></span><strong><?= e($f['name']) ?></strong></div><?php endif ?>
         <div class="reihe">
             <label class="schmal">Kürzel<input name="kuerzel" value="<?= e($f['kuerzel']) ?>" maxlength="10" required></label>
             <label>Name<input name="name" value="<?= e($f['name']) ?>" required></label>
@@ -93,7 +94,7 @@ case 'einladungen': ?>
     <?php if ($daten['offen']): ?>
     <form method="post" class="rechts"><?= csrf_feld() ?><input type="hidden" name="aktion" value="zip"><button class="knopf klein">Alle als ZIP laden</button></form>
     <?php else: ?>
-    <div class="karte leer-hinweis"><p>Keine offenen Uploads.</p></div>
+    <div class="karte leer-hinweis"><?= ui_symbol('eingang', 'ico gross') ?><p>Keine offenen Uploads. Alles erledigt!</p></div>
     <?php endif ?>
     <?php foreach ($daten['offen'] as $u): $ki = $u['ki'] ? json_decode($u['ki'], true) : null; ?>
     <div class="karte upload" id="u<?= (int)$u['id'] ?>">
@@ -110,7 +111,7 @@ case 'einladungen': ?>
         <div class="ki <?= isset($ki['fehler']) ? 'fehler' : '' ?>">
             <?php if (isset($ki['fehler'])): ?><?= e($ki['fehler']) ?>
             <?php else: ?>
-                <strong>KI:</strong> <?= e($ki['fach'] ?? '') ?> · „<?= e($ki['titel'] ?? '') ?>“ · <?= !empty($ki['ausgefuellt']) ? 'ausgefüllt' : 'leer' ?><?= empty($ki['lesbar']) ? ' · <b>schwer lesbar</b>' : '' ?><?= !empty($ki['klassenarbeit']) ? ' · <b>Klassenarbeit?</b>' : '' ?><?= !empty($ki['gleiches_blatt']) ? ' · gleiches Blatt wie #' . (int)$ki['gleiches_blatt'] : '' ?>
+                <?= ui_symbol('ki', 'ico mini') ?> <strong>KI:</strong> <?= e($ki['fach'] ?? '') ?> · „<?= e($ki['titel'] ?? '') ?>“ · <?= !empty($ki['ausgefuellt']) ? 'ausgefüllt' : 'leer' ?><?= empty($ki['lesbar']) ? ' · <b>schwer lesbar</b>' : '' ?><?= !empty($ki['klassenarbeit']) ? ' · <b>Klassenarbeit?</b>' : '' ?><?= !empty($ki['gleiches_blatt']) ? ' · gleiches Blatt wie #' . (int)$ki['gleiches_blatt'] : '' ?>
                 <br><small><?= e($ki['begruendung'] ?? '') ?></small>
             <?php endif ?>
         </div>

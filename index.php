@@ -112,13 +112,16 @@ switch ($seite) {
         $suche = trim((string)($_GET['q'] ?? ''));
         $treffer = [];
         if ($suche !== '') {
-            $st = db()->prepare("SELECT b.*, f.name AS fach FROM blaetter b JOIN faecher f ON f.id = b.fach_id
+            $st = db()->prepare("SELECT b.*, f.name AS fach, f.kuerzel AS fach_kuerzel FROM blaetter b JOIN faecher f ON f.id = b.fach_id
                                  WHERE b.titel LIKE ? OR b.thema LIKE ? ORDER BY f.sort, b.sort LIMIT 50");
             $muster = '%' . str_replace(['%', '_'], ['\%', '\_'], $suche) . '%';
             $st->execute([$muster, $muster]);
             $treffer = $st->fetchAll();
         }
         $faecherListe = faecher();
+        $st = db()->prepare('SELECT * FROM blockwochen WHERE bis >= ? ORDER BY von LIMIT 1');
+        $st->execute([date('Y-m-d')]);
+        $naechste = $st->fetch() ?: null;
         $titel = 'Lernfelder';
         $view = 'start';
         $tab = 'start';

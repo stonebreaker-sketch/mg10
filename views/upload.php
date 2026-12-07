@@ -11,7 +11,7 @@ $daten = [
 
 <label class="ablage karte" id="ablage">
     <input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+    <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
     <strong>Blätter auswählen</strong>
     <small>PDF, JPG oder PNG, je höchstens 6 MB. Mehrere auf einmal gehen.<?= OPENAI_API_KEY !== '' ? ' Die App erkennt Lernfeld, Titel und ob das Blatt ausgefüllt ist.' : '' ?></small>
 </label>
@@ -24,13 +24,14 @@ $daten = [
     <button type="button" class="knopf haupt" id="alleSpeichern">Beenden und speichern</button>
 </div>
 
-<p class="hinweis klein">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
+<p class="hinweis klein mitte">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
 
 <?php if ($meine): ?>
 <h2 class="abschnitt">Meine Uploads</h2>
 <ul class="liste" id="meine">
     <?php foreach ($meine as $u): ?>
     <li class="zeile-einfach">
+        <span class="blatt-ico"><?= ui_symbol($u['status'] === 'freigegeben' ? 'loesung' : 'leer') ?></span>
         <span class="text"><strong><?= e($u['titel'] ?: $u['original']) ?></strong><small><?= e($u['fach'] ?? '') ?> · <?= date('d.m.Y', strtotime($u['erstellt'])) ?></small></span>
         <span class="status <?= e($u['status']) ?>"><?= $statusText[$u['status']] ?? e($u['status']) ?></span>
     </li>

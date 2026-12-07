@@ -22,6 +22,8 @@ set_exception_handler(function (Throwable $ex) {
         . '<p><a href="./">Zur Startseite</a></p></body>';
 });
 
+require_once __DIR__ . '/design.php';
+
 $cfgDatei = __DIR__ . '/../config.php';
 $CFG = is_file($cfgDatei) ? (require $cfgDatei) : [];
 if (!is_array($CFG)) $CFG = [];
