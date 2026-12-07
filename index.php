@@ -58,6 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 termin_speichern($ich, $_POST);
                 meldung('Termin eingetragen.');
                 weiter('./?s=stundenplan&tag=' . rawurlencode((string)$_POST['datum']));
+            case 'beitrag':
+                beitrag_speichern($ich, (int)($_POST['termin'] ?? 0), (string)($_POST['text'] ?? ''));
+                meldung(trim((string)($_POST['text'] ?? '')) === '' ? 'Dein Eintrag ist entfernt.' : 'Eingetragen. Danke!');
+                weiter('./?s=stundenplan#termin-' . (int)($_POST['termin'] ?? 0));
             case 'termin_loeschen':
                 termin_loeschen($ich, (int)($_POST['id'] ?? 0));
                 meldung('Termin gelöscht.');
@@ -128,6 +132,8 @@ switch ($seite) {
             $treffer = $st->fetchAll();
         }
         $faecherListe = faecher();
+        $events = array_values(array_filter(termine(date('Y-m-d'), date('Y-m-d', strtotime('+21 days')), 20), fn($t) => $t['art'] === 'event'));
+        $eventBeitraege = beitraege(array_column($events, 'id'));
         $titel = 'Lernfelder';
         $view = 'start';
         $tab = 'start';

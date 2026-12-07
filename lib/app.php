@@ -190,6 +190,20 @@ function migrieren(PDO $db): void
         $db->exec('UPDATE blaetter SET geaendert = erstellt');
         $db->exec('PRAGMA user_version = 6');
     }
+    if ($v < 7) {
+        // v7: Events mit Mitbringliste
+        $db->exec(<<<SQL
+        CREATE TABLE beitraege (
+            id INTEGER PRIMARY KEY,
+            termin_id INTEGER NOT NULL REFERENCES termine(id) ON DELETE CASCADE,
+            benutzer_id INTEGER NOT NULL REFERENCES benutzer(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            erstellt TEXT NOT NULL,
+            UNIQUE (termin_id, benutzer_id)
+        );
+        PRAGMA user_version = 7;
+        SQL);
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -197,6 +211,7 @@ const TERMIN_ARTEN = [
     'ausfall' => ['Fällt aus', '#7c7f92', '#eff0f4'],
     'aenderung' => ['Änderung', '#c4893a', '#fcf1d9'],
     'info' => ['Info', '#6c64c4', '#eceafa'],
+    'event' => ['Event', '#1f8a80', '#d3efeb'],
 ];
 
 /** Termine ab heute (oder in einem Zeitraum), mit Namen der Eintragenden. */
@@ -221,6 +236,32 @@ function termin_speichern(array $ich, array $p): void
     if ($text === '' && $fach === '') throw new RuntimeException('Bitte kurz schreiben, worum es geht.');
     db()->prepare('INSERT INTO termine (datum, art, fach, text, benutzer_id, erstellt) VALUES (?,?,?,?,?,?)')
         ->execute([$datum, $art, $fach, $text, $ich['id'], jetzt()]);
+}
+
+/** Mitbringliste: [termin_id => [[name, text, benutzer_id], …]] */
+function beitraege(array $terminIds): array
+{
+    $terminIds = array_values(array_filter(array_map('intval', $terminIds)));
+    if (!$terminIds) return [];
+    $st = db()->prepare('SELECT x.*, b.name FROM beitraege x JOIN benutzer b ON b.id = x.benutzer_id WHERE x.termin_id IN (' . implode(',', array_fill(0, count($terminIds), '?')) . ') ORDER BY x.erstellt');
+    $st->execute($terminIds);
+    $aus = [];
+    foreach ($st->fetchAll() as $r) $aus[(int)$r['termin_id']][] = $r;
+    return $aus;
+}
+
+function beitrag_speichern(array $ich, int $terminId, string $text): void
+{
+    $text = trim(mb_substr($text, 0, 120));
+    $st = db()->prepare("SELECT 1 FROM termine WHERE id = ? AND art = 'event'");
+    $st->execute([$terminId]);
+    if (!$st->fetchColumn()) throw new RuntimeException('Dieses Event gibt es nicht mehr.');
+    if ($text === '') {
+        db()->prepare('DELETE FROM beitraege WHERE termin_id = ? AND benutzer_id = ?')->execute([$terminId, $ich['id']]);
+        return;
+    }
+    db()->prepare('INSERT INTO beitraege (termin_id, benutzer_id, text, erstellt) VALUES (?,?,?,?) ON CONFLICT(termin_id, benutzer_id) DO UPDATE SET text = excluded.text')
+        ->execute([$terminId, $ich['id'], $text, jetzt()]);
 }
 
 function termin_loeschen(array $ich, int $id): void

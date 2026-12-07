@@ -6,7 +6,7 @@
 <?php if ($suche !== ''): ?>
     <h2 class="abschnitt"><?= count($treffer) ?> Treffer für „<?= e($suche) ?>“</h2>
     <?php if ($treffer): ?>
-    <ul class="liste">
+    <ul class="liste blattliste">
         <?php foreach ($treffer as $b): ?><?php $zeigeFach = true; require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>
     </ul>
     <?php else: ?>
@@ -14,6 +14,13 @@
     <?php endif ?>
     <p class="mitte"><a class="knopf" href="./">Alle Fächer</a></p>
 <?php else: ?>
+    <?php foreach ($events as $t): $n = count($eventBeitraege[(int)$t['id']] ?? []); ?>
+    <a class="event-hinweis" href="./?s=stundenplan#termin-<?= (int)$t['id'] ?>">
+        <span class="event-ico"><?= ui_symbol('kalender') ?></span>
+        <span class="text"><small>Event · <?= ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)date('N', strtotime($t['datum']))] ?> <?= date('d.m.', strtotime($t['datum'])) ?></small><strong><?= e(trim($t['fach'] . ($t['fach'] && $t['text'] ? ': ' : '') . $t['text']) ?: 'Event') ?></strong><small><?= $n ? $n . ' bringen etwas mit · du auch?' : 'Trag ein, was du mitbringst' ?></small></span>
+        <?= ui_symbol('pfeil', 'ico pfeil') ?>
+    </a>
+    <?php endforeach ?>
     <ul class="fachliste">
         <?php foreach ($faecherListe as $f): $n = (int)$f['anzahl']; ?>
         <li>

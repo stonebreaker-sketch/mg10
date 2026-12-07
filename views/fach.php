@@ -18,7 +18,7 @@
         <?php if ($mitLoesung): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=loesung" download>nur Lösungen (<?= $mitLoesung ?>)</a><?php endif ?>
     </div>
 </div>
-<ul class="liste" style="<?= fach_stil($fach['kuerzel']) ?>">
+<ul class="liste blattliste" style="<?= fach_stil($fach['kuerzel']) ?>">
     <?php foreach ($blaetter as $b): ?><?php $zeigeFach = false; require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>
 </ul>
 <?php else: ?>

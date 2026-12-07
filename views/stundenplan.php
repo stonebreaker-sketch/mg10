@@ -51,11 +51,19 @@ $ersteZeile = $hatTermine ? 3 : 2;
 <div class="raster">
     <div class="raster-ecke" style="grid-row:1;grid-column:1"></div>
     <?php foreach ($tage as $nr => [$kurz, $lang]): $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null; ?>
-    <div class="raster-kopf<?= $datum === $heute ? ' heute' : '' ?>" style="grid-row:1;grid-column:<?= $nr + 1 ?>"<?= $datum ? ' data-termin data-datum="' . $datum . '" data-fach="" data-titel="' . $lang . ', ' . date('d.m.', strtotime($datum)) . '" role="button" tabindex="0"' : '' ?>><strong><span class="lang"><?= $lang ?></span><span class="kurz"><?= $kurz ?></span></strong><?php if ($datum): ?><small><span class="lang"><?= date('d.m.', strtotime($datum)) ?></span><span class="kurz"><?= date('j.', strtotime($datum)) ?></span></small><?php endif ?></div>
+    <div class="raster-kopf<?= $datum === $heute ? ' heute' : '' ?>" style="grid-row:1;grid-column:<?= $nr + 1 ?>"<?= $datum ? ' data-termin data-datum="' . $datum . '" data-fach="" data-titel="' . $lang . ', ' . date('d.m.', strtotime($datum)) . '" data-info="' . (empty($proTag[$nr]) ? 'kein Unterricht' : e(min(array_column($proTag[$nr], 'von')) . '–' . max(array_column($proTag[$nr], 'bis')) . ' Uhr · ganzer Tag')) . '" role="button" tabindex="0"' : '' ?>><strong><span class="lang"><?= $lang ?></span><span class="kurz"><?= $kurz ?></span></strong><?php if ($datum): ?><small><span class="lang"><?= date('d.m.', strtotime($datum)) ?></span><span class="kurz"><?= date('j.', strtotime($datum)) ?></span></small><?php endif ?></div>
     <?php if ($hatTermine): ?><div class="raster-termine" style="grid-row:2;grid-column:<?= $nr + 1 ?>"><?php foreach ($termineTag[$datum] ?? [] as $t): [$tn, $tf, $th] = TERMIN_ARTEN[$t['art']] ?? TERMIN_ARTEN['info']; ?><span class="termin-mini" style="--t:<?= $tf ?>;--th:<?= $th ?>"><?= e($t['art'] === 'klassenarbeit' ? 'Arbeit' : $tn) ?></span><?php echo $terminKarte($t); endforeach ?></div><?php endif ?>
     <?php endforeach ?>
-    <?php foreach ($slots as $i => $von): ?>
-    <div class="raster-zeit" style="grid-row:<?= $ersteZeile + $i ?>;grid-column:1"><strong><?= e($von) ?></strong></div>
+    <?php
+    $slotBis = [];
+    foreach ($slots as $von) { $b = array_count_values(array_column(array_filter($stunden, fn($x) => $x['von'] === $von), 'bis')); arsort($b); $slotBis[$von] = array_key_first($b); }
+    foreach ($slots as $i => $von): ?>
+    <div class="raster-zeit" style="grid-row:<?= $ersteZeile + $i ?>;grid-column:1"><strong><?= e($von) ?></strong><small><?= e($slotBis[$von]) ?></small></div>
+    <?php endforeach ?>
+    <?php $schlussZeile = $ersteZeile + count($slots); ?>
+    <div class="raster-zeit schluss-label" style="grid-row:<?= $schlussZeile ?>;grid-column:1"><small>Schluss</small></div>
+    <?php foreach ($tage as $nr => $_): $ende = max(array_column($proTag[$nr] ?? [['bis' => '']], 'bis')); ?>
+    <div class="schluss" style="grid-row:<?= $schlussZeile ?>;grid-column:<?= $nr + 1 ?>"><?= $ende ? '<span class="lang">Schluss </span>' . e($ende) : '–' ?></div>
     <?php endforeach ?>
     <?php foreach ($stunden as $s):
         $nr = (int)$s['tag']; if ($nr < 1 || $nr > 5) continue;
@@ -66,7 +74,7 @@ $ersteZeile = $hatTermine ? 3 : 2;
         $laeuft = $datum === $heute && $s['von'] <= $jetztZeit && $jetztZeit < $s['bis'];
         $faellt = $ka = false;
         foreach ($datum ? ($termineTag[$datum] ?? []) : [] as $t) if ($t['fach'] !== '' && fach_schluessel($t['fach']) === $k) { if ($t['art'] === 'ausfall') $faellt = true; if ($t['art'] === 'klassenarbeit') $ka = true; } ?>
-    <div class="zelle<?= $laeuft ? ' laeuft' : '' ?><?= $faellt ? ' faellt' : '' ?>"<?= $datum ? ' data-termin data-datum="' . $datum . '" data-fach="' . e($s['fach']) . '" data-titel="' . e($s['fach']) . ' · ' . $tage[$nr][1] . ', ' . date('d.m.', strtotime($datum)) . '" role="button" tabindex="0"' : '' ?> style="grid-row:<?= $ersteZeile + $i ?> / span <?= max(1, $spanne) ?>;grid-column:<?= $nr + 1 ?>;<?= fach_stil($s['fach']) ?>">
+    <div class="zelle<?= $laeuft ? ' laeuft' : '' ?><?= $faellt ? ' faellt' : '' ?>"<?= $datum ? ' data-termin data-datum="' . $datum . '" data-fach="' . e($s['fach']) . '" data-titel="' . e($s['fach']) . ' · ' . $tage[$nr][0] . ' ' . date('d.m.', strtotime($datum)) . '" data-info="' . e($s['von'] . '–' . $s['bis'] . ' Uhr · ' . $s['lehrer'] . ($s['raum'] ? ' · Raum ' . $s['raum'] : '')) . '" role="button" tabindex="0"' : '' ?> style="grid-row:<?= $ersteZeile + $i ?> / span <?= max(1, $spanne) ?>;grid-column:<?= $nr + 1 ?>;<?= fach_stil($s['fach']) ?>">
         <div class="zelle-kopf">
             <span class="fach-ico klein"><?= fach_symbol($s['fach']) ?></span>
             <span class="zelle-zeit"><?= e($s['von']) ?>–<?= e($s['bis']) ?></span>
@@ -81,10 +89,33 @@ $ersteZeile = $hatTermine ? 3 : 2;
 </div>
 <p class="fussnote mitte">Tippe auf eine Stunde, um eine Klassenarbeit, einen Ausfall oder eine Info einzutragen.</p>
 
-<?php if ($alleTermine): ?>
+<?php if ($alleTermine): $beitraege = beitraege(array_column(array_filter($alleTermine, fn($t) => $t['art'] === 'event'), 'id')); ?>
 <h2 class="abschnitt">Termine</h2>
 <div class="terminliste">
     <?php foreach ($alleTermine as $t): ?>
+    <?php if ($t['art'] === 'event'):
+        $liste = $beitraege[(int)$t['id']] ?? [];
+        $meins = ''; foreach ($liste as $x) if ((int)$x['benutzer_id'] === (int)$ich['id']) $meins = $x['text'];
+        $darf = (int)$t['benutzer_id'] === (int)$ich['id'] || $ich['rolle'] === 'admin'; ?>
+    <section class="event karte" id="termin-<?= (int)$t['id'] ?>">
+        <div class="event-kopf">
+            <span class="termin-datum"><strong><?= date('d.', strtotime($t['datum'])) ?></strong><small><?= ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)date('N', strtotime($t['datum']))] ?></small></span>
+            <div class="text"><span class="termin-art event-art">Event</span><strong><?= e(trim($t['fach'] . ($t['fach'] && $t['text'] ? ': ' : '') . $t['text'])) ?></strong><small>von <?= e($t['von_name'] ?? '–') ?> · <?= count($liste) ?> <?= count($liste) === 1 ? 'Eintrag' : 'Einträge' ?></small></div>
+            <?php if ($darf): ?><form method="post" data-frage="Event mit allen Einträgen löschen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="termin_loeschen"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="knopf pille rund" aria-label="Löschen">✕</button></form><?php endif ?>
+        </div>
+        <?php if ($liste): ?>
+        <ul class="mitbring">
+            <?php foreach ($liste as $x): ?><li<?= (int)$x['benutzer_id'] === (int)$ich['id'] ? ' class="ich"' : '' ?>><span class="avatar-mini"><?= e(mb_strtoupper(mb_substr($x['name'], 0, 1))) ?></span><strong><?= e($x['name']) ?></strong><span><?= e($x['text']) ?></span></li><?php endforeach ?>
+        </ul>
+        <?php else: ?><p class="hinweis klein">Noch hat sich niemand eingetragen.</p><?php endif ?>
+        <form method="post" class="mitbring-form">
+            <?= csrf_feld() ?><input type="hidden" name="aktion" value="beitrag"><input type="hidden" name="termin" value="<?= (int)$t['id'] ?>">
+            <input name="text" maxlength="120" value="<?= e($meins) ?>" placeholder="Ich bringe mit …" aria-label="Was bringst du mit?">
+            <button class="knopf haupt"><?= $meins ? 'Ändern' : 'Eintragen' ?></button>
+        </form>
+        <?php if ($meins): ?><form method="post" class="rechts"><?= csrf_feld() ?><input type="hidden" name="aktion" value="beitrag"><input type="hidden" name="termin" value="<?= (int)$t['id'] ?>"><input type="hidden" name="text" value=""><button class="link-knopf">Meinen Eintrag entfernen</button></form><?php endif ?>
+    </section>
+    <?php continue; endif ?>
     <div class="termin-zeile"><span class="termin-datum"><strong><?= date('d.', strtotime($t['datum'])) ?></strong><small><?= ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)date('N', strtotime($t['datum']))] ?></small></span><?= $terminKarte($t) ?></div>
     <?php endforeach ?>
 </div>
@@ -108,13 +139,14 @@ $ersteZeile = $hatTermine ? 3 : 2;
 <dialog class="sheet" id="terminDialog">
     <form method="post" class="formular">
         <?= csrf_feld() ?><input type="hidden" name="aktion" value="termin"><input type="hidden" name="datum"><input type="hidden" name="fach">
-        <div class="sheet-kopf"><strong data-titel>Termin</strong><button type="button" class="knopf pille rund" data-schliessen aria-label="Schließen">✕</button></div>
+        <div class="sheet-kopf"><div><strong data-titel>Termin</strong><small class="sheet-info" data-info></small></div><button type="button" class="knopf pille rund" data-schliessen aria-label="Schließen">✕</button></div>
         <div class="artwahl">
             <?php foreach (TERMIN_ARTEN as $k => [$n, $farbe, $hell]): ?>
             <label style="--t:<?= $farbe ?>;--th:<?= $hell ?>"><input type="radio" name="art" value="<?= $k ?>" <?= $k === 'klassenarbeit' ? 'checked' : '' ?>><span><?= $n ?></span></label>
             <?php endforeach ?>
         </div>
-        <input name="text" maxlength="200" placeholder="Notiz (optional), z. B. Thema oder Raum" aria-label="Notiz">
+        <input name="text" maxlength="200" placeholder="Notiz, z. B. Thema, Raum oder „Filmtag mit Frühstück“" aria-label="Notiz">
+        <p class="hinweis klein event-tipp">Bei „Event“ kann sich jeder mit einer Mitbringliste eintragen.</p>
         <button class="knopf haupt gross">Eintragen</button>
     </form>
 </dialog>

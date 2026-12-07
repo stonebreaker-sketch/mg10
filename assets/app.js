@@ -145,6 +145,7 @@
       dlg.querySelector('[name="datum"]').value = el.dataset.datum;
       dlg.querySelector('[name="fach"]').value = el.dataset.fach;
       dlg.querySelector('[data-titel]').textContent = el.dataset.titel;
+      dlg.querySelector('[data-info]').textContent = el.dataset.info || '';
       dlg.querySelector('[name="text"]').value = '';
       dlg.showModal();
     };
