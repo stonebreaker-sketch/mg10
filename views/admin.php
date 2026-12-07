@@ -67,6 +67,8 @@ case 'einladungen': ?>
         <p><?= $daten['eingespielt'] ? 'Zuletzt eingespielt: ' . date('d.m.Y H:i', strtotime($daten['eingespielt'])) . '.' : 'Noch nicht eingespielt.' ?> Aktuell online: <?= (int)$daten['blaetter'] ?> Blätter.</p>
         <form method="post"><?= csrf_feld() ?><input type="hidden" name="aktion" value="bestand"><button class="knopf haupt">Grundbestand einspielen</button></form>
     </div>
+    <h2 class="abschnitt">Fehlerprotokoll</h2>
+    <div class="karte"><?php if ($daten['fehler']): ?><pre class="klein" style="white-space:pre-wrap;margin:0"><?= e(implode('', $daten['fehler'])) ?></pre><?php else: ?><small>Keine Fehler.</small><?php endif ?></div>
 <?php break; case 'blatt': $b = $daten['blatt']; ?>
     <form method="post" class="karte formular">
         <?= csrf_feld() ?><input type="hidden" name="aktion" value="blatt"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>">

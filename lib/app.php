@@ -4,6 +4,24 @@ declare(strict_types=1);
 
 date_default_timezone_set('Europe/Berlin');
 
+// Fehler sichtbar machen: Admins sehen die genaue Meldung, alle anderen einen Hinweis. Alles landet im Fehlerprotokoll.
+register_shutdown_function(function () {
+    $f = error_get_last();
+    if ($f && in_array($f['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true) && defined('DATA_DIR') && is_dir(DATA_DIR)) {
+        @file_put_contents(DATA_DIR . '/fehler.log', date('Y-m-d H:i:s') . ' Fatal: ' . $f['message'] . ' in ' . basename($f['file']) . ':' . $f['line'] . ' (' . ($_SERVER['REQUEST_URI'] ?? '') . ")\n", FILE_APPEND);
+    }
+});
+set_exception_handler(function (Throwable $ex) {
+    $text = date('Y-m-d H:i:s') . ' ' . get_class($ex) . ': ' . $ex->getMessage() . ' in ' . basename($ex->getFile()) . ':' . $ex->getLine() . ' (' . ($_SERVER['REQUEST_URI'] ?? '') . ")\n";
+    if (defined('DATA_DIR') && is_dir(DATA_DIR)) @file_put_contents(DATA_DIR . '/fehler.log', $text, FILE_APPEND);
+    if (!headers_sent()) http_response_code(500);
+    $admin = session_status() === PHP_SESSION_ACTIVE && function_exists('ist_admin') && (static function () { try { return ist_admin(); } catch (Throwable) { return false; } })();
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font:16px -apple-system,sans-serif;padding:24px">'
+        . '<h2>Da ist etwas schiefgelaufen.</h2><p>Bitte einen Screenshot an Jonas schicken.</p>'
+        . ($admin ? '<pre style="white-space:pre-wrap;background:#f4f4f4;padding:12px;border-radius:8px">' . htmlspecialchars($text) . '</pre>' : '')
+        . '<p><a href="./">Zur Startseite</a></p></body>';
+});
+
 $cfgDatei = __DIR__ . '/../config.php';
 $CFG = is_file($cfgDatei) ? (require $cfgDatei) : [];
 if (!is_array($CFG)) $CFG = [];

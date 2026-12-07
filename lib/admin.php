@@ -18,7 +18,8 @@ function admin_daten(string $bereich): array
             return ['blatt' => $b, 'faecher' => faecher()];
         case 'bestand':
             require_once __DIR__ . '/bestand.php';
-            return ['eingespielt' => einstellung('bestand_eingespielt'), 'anzahl' => count(BESTAND), 'blaetter' => (int)$db->query('SELECT COUNT(*) FROM blaetter')->fetchColumn()];
+            $log = is_file(DATA_DIR . '/fehler.log') ? array_slice(file(DATA_DIR . '/fehler.log'), -20) : [];
+            return ['fehler' => $log, 'eingespielt' => einstellung('bestand_eingespielt'), 'anzahl' => count(BESTAND), 'blaetter' => (int)$db->query('SELECT COUNT(*) FROM blaetter')->fetchColumn()];
         default:
             $offen = $db->query("SELECT u.*, b.name AS von, f.name AS fach, bl.titel AS blatt_titel FROM uploads u
                                  LEFT JOIN benutzer b ON b.id = u.benutzer_id LEFT JOIN faecher f ON f.id = u.fach_id LEFT JOIN blaetter bl ON bl.id = u.blatt_id
