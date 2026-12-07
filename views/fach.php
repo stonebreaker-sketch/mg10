@@ -7,7 +7,17 @@
     </div>
 </section>
 
-<?php if ($blaetter): ?>
+<?php if ($blaetter):
+    $mitLeer = count(array_filter($blaetter, fn($b) => $b['datei_leer']));
+    $mitLoesung = count(array_filter($blaetter, fn($b) => $b['datei_loesung'])); ?>
+<div class="paket karte">
+    <a class="knopf haupt gross breit-voll" href="paket.php?fach=<?= (int)$fach['id'] ?>" download><?= ui_symbol('download') ?> Ganzes Lernfeld herunterladen</a>
+    <div class="paket-optionen">
+        <span>ZIP mit <?= $mitLeer + $mitLoesung ?> Dateien</span>
+        <?php if ($mitLeer): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=leer" download>nur leere (<?= $mitLeer ?>)</a><?php endif ?>
+        <?php if ($mitLoesung): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=loesung" download>nur Lösungen (<?= $mitLoesung ?>)</a><?php endif ?>
+    </div>
+</div>
 <ul class="liste" style="<?= fach_stil($fach['kuerzel']) ?>">
     <?php foreach ($blaetter as $b): ?><?php $zeigeFach = false; require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>
 </ul>

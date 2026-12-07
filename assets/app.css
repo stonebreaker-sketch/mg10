@@ -673,3 +673,9 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px var(--akzent-h
 .datei.loesung::after { color: var(--gruen); }
 .datei-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ablage, .upload-flaeche .ablage { border: 2px dashed color-mix(in srgb, var(--akzent) 40%, transparent); box-shadow: var(--mulde); }
+
+/* Ganzes Lernfeld herunterladen */
+.paket { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.breit-voll { width: 100%; }
+.paket-optionen { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: .82rem; color: var(--leise); }
+.paket-optionen a { font-weight: 700; text-decoration: none; }
