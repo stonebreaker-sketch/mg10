@@ -551,13 +551,6 @@ textarea { resize: vertical; line-height: 1.4; }
 .kopf h1 { font-size: 1.45rem; }
 .abschnitt { font-size: .95rem; margin: 28px 4px 10px; color: var(--leise); }
 .inhalt { padding-top: 8px; }
-.fachliste { gap: 8px; margin-top: 16px; }
-.fachzeile-gross { background: var(--karte); border-left: 0; padding: 12px 14px; gap: 14px; box-shadow: var(--schatten); }
-.fachzeile-gross .fach-ico { width: 46px; height: 46px; border-radius: 15px; }
-.fachzeile-gross .fach-ico .symbol { width: 24px; height: 24px; }
-.fachzeile-gross .fach-kuerzel { background: none; color: var(--fl, var(--f)); padding: 0; font-size: .72rem; letter-spacing: .06em; }
-.fachzeile-gross strong { font-size: .98rem; font-weight: 700; }
-.fachzeile-gross .pfeil { color: var(--linie); }
 .fachkopf { background: none; padding: 4px 4px 8px; margin: 4px 0 12px; gap: 14px; }
 .fachkopf p { margin: 0 0 2px; font-weight: 500; font-size: .92rem; color: var(--text); }
 .fachkopf .fach-ico.gross { width: 52px; height: 52px; border-radius: 17px; }
@@ -596,3 +589,87 @@ textarea { resize: vertical; line-height: 1.4; }
 .artwahl label:has(input:checked) { background: var(--th); color: var(--t) !important; box-shadow: inset 0 0 0 2px var(--t); }
 [data-thema="dunkel"] .artwahl label { --th: color-mix(in srgb, var(--t) 28%, #1f2029); }
 @keyframes hoch { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ===== Tiefe: Hintergrund · schwebende Karten · erhobene Knöpfe · Leisten ganz oben ===== */
+:root {
+  --rand: rgba(40, 38, 80, .09);
+  --rand-stark: rgba(40, 38, 80, .16);
+  --licht: rgba(255, 255, 255, .9);
+  --schatten: 0 1px 1px rgba(40,38,80,.05), 0 3px 8px -2px rgba(40,38,80,.08), 0 14px 28px -12px rgba(40,38,80,.20);
+  --schatten-hoch: 0 2px 4px rgba(40,38,80,.06), 0 10px 20px -6px rgba(40,38,80,.14), 0 28px 50px -18px rgba(40,38,80,.32);
+  --knopf-schatten: 0 1px 0 var(--licht) inset, 0 1px 2px rgba(40,38,80,.10), 0 4px 10px -4px rgba(40,38,80,.22);
+  --mulde: inset 0 2px 4px rgba(40,38,80,.08), inset 0 0 0 1px var(--rand);
+}
+:root[data-thema="dunkel"] {
+  --rand: rgba(255, 255, 255, .07);
+  --rand-stark: rgba(255, 255, 255, .13);
+  --licht: rgba(255, 255, 255, .06);
+  --schatten: 0 1px 1px rgba(0,0,0,.35), 0 4px 10px -2px rgba(0,0,0,.35), 0 16px 32px -12px rgba(0,0,0,.6);
+  --schatten-hoch: 0 2px 4px rgba(0,0,0,.4), 0 12px 24px -6px rgba(0,0,0,.5), 0 30px 54px -18px rgba(0,0,0,.75);
+  --knopf-schatten: 0 1px 0 var(--licht) inset, 0 1px 2px rgba(0,0,0,.45), 0 4px 10px -4px rgba(0,0,0,.6);
+  --mulde: inset 0 2px 5px rgba(0,0,0,.35), inset 0 0 0 1px var(--rand);
+}
+/* Ebene 0: Hintergrund mit leichtem Verlauf */
+body { background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--akzent) 7%, var(--bg)) 0%, transparent 60%), radial-gradient(100% 50% at 100% 100%, color-mix(in srgb, #e87ba0 6%, var(--bg)) 0%, transparent 60%), var(--bg); background-attachment: fixed; }
+/* Ebene 1: Karten und Listen schweben */
+.karte, .liste, .fachzeile-gross, .fachkachel, .raster-kopf, .zelle, .termin, .suche input, .hallo, .tagchip {
+  border: 1px solid var(--rand); box-shadow: var(--schatten);
+}
+.karte, .liste { background: linear-gradient(180deg, color-mix(in srgb, var(--karte) 100%, transparent), color-mix(in srgb, var(--karte) 96%, var(--bg))); }
+.fachzeile-gross { border-left: 6px solid var(--f); box-shadow: var(--schatten), 0 1px 0 var(--licht) inset; }
+@media (hover: hover) { .fachzeile-gross:hover { transform: translateY(-2px); box-shadow: var(--schatten-hoch); } }
+.zelle { border-color: color-mix(in srgb, var(--f) 22%, transparent); border-left: 4px solid var(--f); box-shadow: 0 1px 0 var(--licht) inset, 0 2px 6px -2px rgba(40,38,80,.15); }
+.raster-huelle[data-stufe="1"] .zelle { border-left: 1px solid color-mix(in srgb, var(--f) 22%, transparent); border-top: 3px solid var(--f); }
+/* Ebene 2: Knöpfe sind erhoben, beim Drücken gehen sie hinein */
+.knopf { border: 1px solid var(--rand-stark); box-shadow: var(--knopf-schatten); }
+.knopf:active { box-shadow: var(--mulde); transform: translateY(1px); }
+.knopf.haupt { border-color: color-mix(in srgb, var(--akzent) 70%, #000); background: linear-gradient(180deg, color-mix(in srgb, var(--akzent) 88%, #fff), var(--akzent)); box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 4px rgba(40,38,80,.15), 0 10px 20px -8px color-mix(in srgb, var(--akzent) 60%, transparent); }
+.knopf.pille { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.knopf.fehlt { border-style: dashed; box-shadow: none; }
+.unternav a { border: 1px solid var(--rand); box-shadow: var(--knopf-schatten); }
+.fach-ico { box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 4px 10px -4px color-mix(in srgb, var(--f) 70%, transparent); }
+/* Eingabefelder liegen vertieft */
+input, select, textarea { box-shadow: var(--mulde); }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px var(--akzent-hell), inset 0 0 0 1px var(--akzent); }
+.suche input { box-shadow: var(--schatten); }
+/* Ebene 3: Leisten und schwebender Knopf ganz oben */
+.tabs { border: 1px solid var(--rand); box-shadow: 0 1px 0 var(--licht) inset, var(--schatten-hoch); }
+.tabs a.aktiv .tab-ico { box-shadow: var(--knopf-schatten); background: var(--karte); }
+.fab { border: 1px solid color-mix(in srgb, var(--akzent) 70%, #000); background: linear-gradient(180deg, color-mix(in srgb, var(--akzent) 85%, #fff), var(--akzent)); box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, var(--schatten-hoch); }
+.kopf { border-bottom: 1px solid transparent; }
+.konto, .zurueck { border: 1px solid var(--rand-stark); box-shadow: var(--knopf-schatten); }
+.abschluss, .sheet { border: 1px solid var(--rand); box-shadow: var(--schatten-hoch); }
+.themawahl { box-shadow: var(--mulde); }
+
+/* Fachseite: Dateien klar als Knöpfe */
+.blatt { display: block; padding: 16px 14px; }
+.blatt-kopf { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.blatt-kopf .text strong { font-size: 1.02rem; }
+.dateien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.datei {
+  display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 16px; text-decoration: none; color: var(--text);
+  background: var(--karte); border: 1px solid var(--rand-stark); box-shadow: var(--knopf-schatten); min-width: 0; transition: transform .12s ease;
+}
+.datei:active { box-shadow: var(--mulde); transform: translateY(1px); }
+@media (hover: hover) { .datei:hover { transform: translateY(-1px); } }
+.datei-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.datei-text { display: flex; flex-direction: column; min-width: 0; }
+.datei-text strong { font-size: .92rem; line-height: 1.2; }
+.datei-text small { font-size: .76rem; color: var(--leise); line-height: 1.25; }
+.datei.leer .datei-ico { background: var(--akzent-hell); color: var(--akzent); }
+.datei.leer { border-color: color-mix(in srgb, var(--akzent) 35%, transparent); }
+.datei.loesung .datei-ico { background: var(--gruen-hell); color: var(--gruen); }
+.datei.loesung { border-color: color-mix(in srgb, var(--gruen) 40%, transparent); }
+.datei.fehlt { background: transparent; border: 1.5px dashed var(--rand-stark); box-shadow: none; color: var(--leise); }
+.datei.fehlt .datei-ico { background: var(--bg); color: var(--leise); }
+.datei.fehlt strong { color: var(--leise); }
+.datei.fehlt small { color: var(--akzent); font-weight: 700; }
+@media (max-width: 340px) { .dateien { grid-template-columns: 1fr; } }
+.dateien { grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 560px) { .dateien { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.datei { padding: 10px 12px; }
+.datei::after { content: "›"; margin-left: auto; font-size: 1.4rem; line-height: 1; color: var(--leise); }
+.datei.leer::after { color: var(--akzent); }
+.datei.loesung::after { color: var(--gruen); }
+.datei-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ablage, .upload-flaeche .ablage { border: 2px dashed color-mix(in srgb, var(--akzent) 40%, transparent); box-shadow: var(--mulde); }
