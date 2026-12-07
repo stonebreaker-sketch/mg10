@@ -222,7 +222,7 @@ body.seite-login {
 .tagchip:has(input:focus-visible) { outline: 3px solid var(--akzent-hell); }
 .tage { display: grid; gap: 16px; }
 .tag h3 { margin: 0 4px 10px; font-size: 1.05rem; font-weight: 800; }
-.tag h3 small { color: var(--leise); font-weight: 600; }
+.tag h3 small { display: block; color: var(--leise); font-weight: 600; font-size: .85rem; }
 @supports selector(:has(a)) {
   .tag { display: none; }
   .plan:has(.tagchip input[value="1"]:checked) .tag[data-tag="1"],
@@ -249,10 +249,32 @@ body.seite-login {
 .stunde-block .fach-ico { width: 40px; height: 40px; border-radius: 13px; }
 .stunde-block .fach-ico .symbol { width: 21px; height: 21px; }
 .stunde-block strong { font-size: .98rem; }
-.stunde-block small { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; color: color-mix(in srgb, var(--text) 65%, var(--f)); }
+.angaben { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: .85rem; color: color-mix(in srgb, var(--text) 65%, var(--f)); }
+.angaben span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.stunde.faellt .stunde-block { opacity: .55; filter: grayscale(.7); }
+.stunde.faellt .stunde-block strong { text-decoration: line-through; }
+.jetzt-marke.rot { background: var(--rot); }
+.jetzt-marke.grau { background: #6f7287; }
+.punkt { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #d97706; }
+.punkt.rot { background: var(--rot); }
+.tagchip:has(input:checked) .punkt { box-shadow: 0 0 0 2px #fff; }
+.termin { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; border-radius: 16px; background: var(--th); border-left: 5px solid var(--t); flex: 1; min-width: 0; }
+.termin-art { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--t); color: #fff; font-size: .72rem; font-weight: 800; }
+.termin strong { font-size: .92rem; overflow-wrap: anywhere; }
+.termin small { color: var(--leise); font-size: .75rem; }
+.termin form { flex: none; }
+.termin-zeile { display: flex; gap: 10px; align-items: flex-start; }
+.termin-datum { width: 40px; flex: none; display: flex; flex-direction: column; align-items: center; padding-top: 6px; }
+.termin-datum strong { font-size: 1.15rem; }
+.termin-datum small { color: var(--leise); font-size: .75rem; font-weight: 600; }
+.eintragen summary { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--akzent); cursor: pointer; list-style: none; }
+.eintragen summary::-webkit-details-marker { display: none; }
+.eintragen[open] summary { margin-bottom: 14px; }
+.hallo-termin { position: relative; z-index: 1; display: block; margin-top: 8px; padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,.16); color: #fff; text-decoration: none; font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hallo-termin b { padding: 1px 8px; border-radius: 999px; font-size: .72rem; margin-right: 4px; }
 .stunde.laeuft .stunde-block { box-shadow: 0 0 0 2px var(--f), 0 12px 24px -14px var(--f); }
 .jetzt-marke { position: absolute; top: 8px; right: 10px; padding: 1px 8px; border-radius: 999px; background: var(--f); color: #fff; font-size: .72rem; font-weight: 800; }
-@media (min-width: 900px) { .stunde { flex-direction: column; gap: 4px; } .stunde-zeit { width: auto; flex-direction: row; gap: 6px; padding-top: 0; } .stunde-block { flex-direction: column; align-items: flex-start; } }
+@media (min-width: 900px) { .stunde { flex-direction: column; gap: 4px; } .stunde-zeit { width: auto; flex-direction: row; gap: 6px; padding-top: 0; } .stunde-block { flex-direction: column; align-items: flex-start; gap: 8px; } .stunde-block .text { width: 100%; } .angaben { flex-direction: column; } .tag .termin { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; } .tag .termin .text { width: 100%; } .tag .termin strong { font-size: .85rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .tag .termin small, .tag .termin form { display: none; } .tag h3 { min-height: 44px; } }
 .wochen li { display: flex; gap: 12px; align-items: center; padding: 11px 10px; border-radius: 12px; }
 .wochen .kw { min-width: 54px; padding: 4px 0; text-align: center; border-radius: 10px; background: var(--bg); color: var(--leise); font-size: .8rem; font-weight: 700; }
 .wochen li.vorbei { opacity: .45; }

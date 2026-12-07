@@ -17,6 +17,9 @@ $heute = date('Y-m-d');
         <?= ui_symbol('pfeil', 'ico pfeil') ?>
     </a>
     <?php endif ?>
+    <?php foreach ($bald as $t): [$tn, $tf] = TERMIN_ARTEN[$t['art']] ?? TERMIN_ARTEN['info']; ?>
+    <a class="hallo-termin" href="./?s=stundenplan&amp;tag=<?= e($t['datum']) ?>"><b style="background:<?= $tf ?>"><?= e($tn) ?></b> <?= ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)date('N', strtotime($t['datum']))] ?> <?= date('d.m.', strtotime($t['datum'])) ?>: <?= e(trim($t['fach'] . ($t['fach'] && $t['text'] ? ' – ' : '') . $t['text'])) ?></a>
+    <?php endforeach ?>
 </section>
 <?php endif ?>
 

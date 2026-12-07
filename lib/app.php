@@ -155,6 +155,63 @@ function migrieren(PDO $db): void
         PRAGMA user_version = 2;
         SQL);
     }
+    if ($v < 3) {
+        // v3: Termine (Klassenarbeit, Ausfall, Änderung, Info) für bestimmte Tage
+        $db->exec(<<<SQL
+        CREATE TABLE termine (
+            id INTEGER PRIMARY KEY,
+            datum TEXT NOT NULL,
+            art TEXT NOT NULL DEFAULT 'info',
+            fach TEXT NOT NULL DEFAULT '',
+            text TEXT NOT NULL,
+            benutzer_id INTEGER,
+            erstellt TEXT NOT NULL
+        );
+        CREATE INDEX termine_datum ON termine(datum);
+        PRAGMA user_version = 3;
+        SQL);
+    }
+}
+
+const TERMIN_ARTEN = [
+    'klassenarbeit' => ['Klassenarbeit', '#e5484d', '#ffeaea'],
+    'ausfall' => ['Fällt aus', '#6f7287', '#eef0f5'],
+    'aenderung' => ['Änderung', '#d97706', '#fff4d6'],
+    'info' => ['Info', '#5b4cf5', '#eeecff'],
+];
+
+/** Termine ab heute (oder in einem Zeitraum), mit Namen der Eintragenden. */
+function termine(string $von, ?string $bis = null, int $limit = 100): array
+{
+    $sql = 'SELECT t.*, b.name AS von_name FROM termine t LEFT JOIN benutzer b ON b.id = t.benutzer_id WHERE t.datum >= ?'
+         . ($bis ? ' AND t.datum <= ?' : '') . ' ORDER BY t.datum, t.id LIMIT ' . $limit;
+    $st = db()->prepare($sql);
+    $st->execute($bis ? [$von, $bis] : [$von]);
+    return $st->fetchAll();
+}
+
+function termin_speichern(array $ich, array $p): void
+{
+    $datum = (string)($p['datum'] ?? '');
+    $d = DateTime::createFromFormat('!Y-m-d', $datum);
+    if (!$d || $d->format('Y-m-d') !== $datum) throw new RuntimeException('Bitte ein gültiges Datum wählen.');
+    $art = (string)($p['art'] ?? 'info');
+    if (!isset(TERMIN_ARTEN[$art])) $art = 'info';
+    $text = trim(mb_substr((string)($p['text'] ?? ''), 0, 200));
+    $fach = trim(mb_substr((string)($p['fach'] ?? ''), 0, 40));
+    if ($text === '' && $fach === '') throw new RuntimeException('Bitte kurz schreiben, worum es geht.');
+    db()->prepare('INSERT INTO termine (datum, art, fach, text, benutzer_id, erstellt) VALUES (?,?,?,?,?,?)')
+        ->execute([$datum, $art, $fach, $text, $ich['id'], jetzt()]);
+}
+
+function termin_loeschen(array $ich, int $id): void
+{
+    $st = db()->prepare('SELECT benutzer_id FROM termine WHERE id = ?');
+    $st->execute([$id]);
+    $von = $st->fetchColumn();
+    if ($von === false) return;
+    if ((int)$von !== (int)$ich['id'] && $ich['rolle'] !== 'admin') throw new RuntimeException('Nur wer den Termin eingetragen hat oder der Admin kann ihn löschen.');
+    db()->prepare('DELETE FROM termine WHERE id = ?')->execute([$id]);
 }
 
 /** Fächer und Stundenplan 2026/27 (Block A, Grundstufe). Später im Admin-Bereich änderbar. */

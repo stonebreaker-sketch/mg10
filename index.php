@@ -54,6 +54,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare('UPDATE benutzer SET pass_hash = ? WHERE id = ?')->execute([password_hash((string)$_POST['neu'], PASSWORD_DEFAULT), $ich['id']]);
                 meldung('Passwort geändert.');
                 weiter('./?s=konto');
+            case 'termin':
+                termin_speichern($ich, $_POST);
+                meldung('Termin eingetragen.');
+                weiter('./?s=stundenplan&tag=' . rawurlencode((string)$_POST['datum']));
+            case 'termin_loeschen':
+                termin_loeschen($ich, (int)($_POST['id'] ?? 0));
+                meldung('Termin gelöscht.');
+                weiter($_SERVER['HTTP_REFERER'] ?? './?s=stundenplan');
             default:
                 if (!ist_admin()) { http_response_code(403); exit('Nur für den Admin.'); }
                 require __DIR__ . '/lib/admin.php';
@@ -79,6 +87,7 @@ switch ($seite) {
     case 'stundenplan':
         $wochen = db()->query('SELECT * FROM blockwochen ORDER BY von')->fetchAll();
         $stunden = db()->query('SELECT * FROM stunden ORDER BY tag, von')->fetchAll();
+        $alleTermine = termine(date('Y-m-d'));
         $titel = 'Stundenplan';
         $view = 'stundenplan';
         $tab = 'stundenplan';
@@ -122,6 +131,7 @@ switch ($seite) {
         $st = db()->prepare('SELECT * FROM blockwochen WHERE bis >= ? ORDER BY von LIMIT 1');
         $st->execute([date('Y-m-d')]);
         $naechste = $st->fetch() ?: null;
+        $bald = termine(date('Y-m-d'), date('Y-m-d', strtotime('+14 days')), 5);
         $titel = 'Lernfelder';
         $view = 'start';
         $tab = 'start';

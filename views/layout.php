@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $titel */
 $tab = $tab ?? '';
-$v = '4';
+$v = '5';
 $m = meldung();
 $tabs = [
     'start' => ['Lernfelder', './', 'lernfelder'],
@@ -36,7 +36,7 @@ $kopfStil = $view === 'fach' ? fach_stil($fach['kuerzel']) : '';
 <?php if ($view !== 'login'): ?>
 <header class="kopf"<?= $kopfStil ? ' style="' . $kopfStil . '"' : '' ?>>
     <?php if ($zurueck): ?><a class="zurueck" href="<?= e($zurueck) ?>" aria-label="Zurück"><?= ui_symbol('zurueck') ?></a>
-    <?php else: ?><img class="kopf-logo" src="assets/icons/icon-192.png?v=2" alt="MG10" width="36" height="36"><?php endif ?>
+    <?php else: ?><img class="kopf-logo" src="<?= e(trim((string)file_get_contents(__DIR__ . '/../lib/logo_klein.txt'))) ?>" alt="" width="36" height="36"><?php endif ?>
     <h1><?= e($titel) ?></h1>
     <?php if (!empty($ich)): ?>
         <a class="konto<?= $view === 'konto' ? ' aktiv' : '' ?>" href="./?s=konto" aria-label="Mein Konto" title="Mein Konto"><?= e(mb_strtoupper(mb_substr($ich['name'], 0, 1))) ?></a>

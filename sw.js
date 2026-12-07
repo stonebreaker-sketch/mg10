@@ -1,9 +1,9 @@
 // MG10 offline: Design und Symbole aus dem Speicher, Seiten erst aus dem Netz.
 // Ohne Netz kommt die zuletzt geöffnete Seite oder ein Hinweis. Arbeitsblätter, die man schon
 // einmal geöffnet hat, bleiben ohne Netz lesbar.
-const SHELL = 'mg10-shell-v4';
+const SHELL = 'mg10-shell-v5';
 const DATEIEN = 'mg10-dateien';
-const START = ['assets/app.css?v=4', 'assets/app.js?v=4', 'assets/icons/icon-192.png?v=2', 'assets/icons/logo.jpg?v=2', 'manifest.webmanifest', 'offline.html'];
+const START = ['assets/app.css?v=5', 'assets/app.js?v=5', 'assets/icons/icon-192.png?v=2', 'assets/icons/logo.jpg?v=2', 'manifest.webmanifest', 'offline.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(START)).then(() => self.skipWaiting()));
