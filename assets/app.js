@@ -81,4 +81,11 @@
   box.addEventListener('pointermove', (e) => neigen(e.clientX, e.clientY));
   box.addEventListener('pointerleave', zurueck);
   box.addEventListener('touchend', zurueck);
+  // Einladungstext in die Zwischenablage
+  document.querySelectorAll('[data-kopieren]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.kopieren); } catch (_) {
+      const t = document.createElement('textarea'); t.value = b.dataset.kopieren; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    const alt = b.textContent; b.textContent = 'Kopiert ✓'; setTimeout(() => { b.textContent = alt; }, 1600);
+  }));
 })();

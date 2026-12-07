@@ -82,6 +82,44 @@ $terminKarte = function (array $t) use ($ich): string {
     </div>
 </div>
 
+<?php
+// Raster für große Bildschirme: Zeilen sind Zeitfenster, damit alle Tage bündig stehen
+$slots = array_values(array_unique(array_column($stunden, 'von')));
+sort($slots);
+$hatTermine = false;
+if ($start) foreach ($tage as $nr => $_) if (!empty($termineTag[date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start))])) $hatTermine = true;
+$ersteZeile = $hatTermine ? 3 : 2;
+?>
+<div class="raster" aria-hidden="true">
+    <div class="raster-ecke" style="grid-row:1;grid-column:1"></div>
+    <?php foreach ($tage as $nr => [$kurz, $lang]): $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null; ?>
+    <div class="raster-kopf<?= $datum === $heute ? ' heute' : '' ?>" style="grid-row:1;grid-column:<?= $nr + 1 ?>"><strong><?= $lang ?></strong><?php if ($datum): ?><small><?= date('d.m.', strtotime($datum)) ?></small><?php endif ?></div>
+    <?php if ($hatTermine): ?><div class="raster-termine" style="grid-row:2;grid-column:<?= $nr + 1 ?>"><?php foreach ($termineTag[$datum] ?? [] as $t) echo $terminKarte($t); ?></div><?php endif ?>
+    <?php endforeach ?>
+    <?php foreach ($slots as $i => $von): ?>
+    <div class="raster-zeit" style="grid-row:<?= $ersteZeile + $i ?>;grid-column:1"><strong><?= e($von) ?></strong></div>
+    <?php endforeach ?>
+    <?php foreach ($stunden as $s):
+        $nr = (int)$s['tag']; if ($nr < 1 || $nr > 5) continue;
+        $datum = $start ? date('Y-m-d', strtotime('+' . ($nr - 1) . ' days', $start)) : null;
+        $i = array_search($s['von'], $slots, true);
+        $spanne = count(array_filter($slots, fn($x) => $x >= $s['von'] && $x < $s['bis']));
+        $k = fach_schluessel($s['fach']);
+        $laeuft = $datum === $heute && $s['von'] <= $jetztZeit && $jetztZeit < $s['bis'];
+        $faellt = $ka = false;
+        foreach ($datum ? ($termineTag[$datum] ?? []) : [] as $t) if ($t['fach'] !== '' && fach_schluessel($t['fach']) === $k) { if ($t['art'] === 'ausfall') $faellt = true; if ($t['art'] === 'klassenarbeit') $ka = true; } ?>
+    <div class="zelle<?= $laeuft ? ' laeuft' : '' ?><?= $faellt ? ' faellt' : '' ?>" style="grid-row:<?= $ersteZeile + $i ?> / span <?= max(1, $spanne) ?>;grid-column:<?= $nr + 1 ?>;<?= fach_stil($s['fach']) ?>">
+        <div class="zelle-kopf">
+            <span class="fach-ico klein"><?= fach_symbol($s['fach']) ?></span>
+            <span class="zelle-zeit"><?= e($s['von']) ?>–<?= e($s['bis']) ?></span>
+        </div>
+        <strong><?= e($s['fach']) ?><?php if ($faellt): ?> <em class="marke-mini grau">fällt aus</em><?php elseif ($ka): ?> <em class="marke-mini rot">Arbeit</em><?php elseif ($laeuft): ?> <em class="marke-mini">jetzt</em><?php endif ?></strong>
+        <?php if (str_starts_with($k, 'LF') && isset($namen[$k])): ?><small class="lf-name"><?= e($namen[$k]) ?></small><?php endif ?>
+        <span class="angaben"><span><?= ui_symbol('person', 'ico mini') ?><?= e($s['lehrer']) ?></span><?php if ($s['raum']): ?><span><?= ui_symbol('ort', 'ico mini') ?><?= e($s['raum']) ?></span><?php endif ?></span>
+    </div>
+    <?php endforeach ?>
+</div>
+
 <h2 class="abschnitt">Termine und Änderungen</h2>
 <?php if ($alleTermine): ?>
 <div class="terminliste">

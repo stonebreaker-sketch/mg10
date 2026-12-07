@@ -182,10 +182,10 @@ function migrieren(PDO $db): void
 }
 
 const TERMIN_ARTEN = [
-    'klassenarbeit' => ['Klassenarbeit', '#e5484d', '#ffeaea'],
-    'ausfall' => ['Fällt aus', '#6f7287', '#eef0f5'],
-    'aenderung' => ['Änderung', '#d97706', '#fff4d6'],
-    'info' => ['Info', '#5b4cf5', '#eeecff'],
+    'klassenarbeit' => ['Klassenarbeit', '#c8505a', '#fbe6e8'],
+    'ausfall' => ['Fällt aus', '#7c7f92', '#eff0f4'],
+    'aenderung' => ['Änderung', '#c4893a', '#fcf1d9'],
+    'info' => ['Info', '#6c64c4', '#eceafa'],
 ];
 
 /** Termine ab heute (oder in einem Zeitraum), mit Namen der Eintragenden. */

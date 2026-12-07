@@ -10,23 +10,44 @@ $artText = ['neu' => 'Neues Blatt', 'leer' => 'Leere Fassung', 'loesung' => 'Lö
 <?php endif ?>
 
 <?php switch ($bereich):
-case 'einladungen': ?>
+case 'einladungen':
+    $basis = (empty($_SERVER['HTTPS']) ? 'http' : 'https') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . app_pfad();
+    $frei = array_filter($daten['einladungen'], fn($c) => !$c['benutzt_von']);
+    $benutzt = array_filter($daten['einladungen'], fn($c) => $c['benutzt_von']); ?>
     <form method="post" class="karte formular">
-        <?= csrf_feld() ?><input type="hidden" name="aktion" value="einladung">
-        <label>Für wen? (optional)<input name="notiz" maxlength="80" placeholder="z. B. Leon"></label>
-        <button class="knopf haupt">Code erstellen</button>
+        <?= csrf_feld() ?><input type="hidden" name="aktion" value="einladungen_mehrere">
+        <strong>Mitschüler einladen</strong>
+        <label>Namen, einer pro Zeile<textarea name="namen" rows="5" placeholder="Leon&#10;Anna&#10;…" required></textarea></label>
+        <button class="knopf haupt">Codes erstellen</button>
+        <p class="hinweis klein">Jeder bekommt einen eigenen Code, der einmal gilt. Namen, die schon einen Code oder ein Konto haben, werden übersprungen.</p>
     </form>
-    <p class="hinweis klein">Jeder Code gilt einmal. Link zum Weitergeben: <code><?= e((empty($_SERVER['HTTPS']) ? 'http' : 'https') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . app_pfad()) ?>?s=registrieren&amp;code=…</code></p>
-    <ul class="liste">
-        <?php foreach ($daten['einladungen'] as $c): ?>
-        <li class="zeile-einfach">
-            <span class="text"><strong class="code"><?= e($c['code']) ?></strong><small><?= e($c['notiz']) ?><?= $c['benutzt_name'] ? ' · benutzt von ' . e($c['benutzt_name']) : ' · noch frei' ?></small></span>
-            <?php if (!$c['benutzt_von']): ?>
-            <form method="post"><?= csrf_feld() ?><input type="hidden" name="aktion" value="einladung_loeschen"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="knopf klein">Löschen</button></form>
-            <?php endif ?>
+
+    <?php if ($frei): ?>
+    <h2 class="abschnitt">Noch nicht angemeldet (<?= count($frei) ?>)</h2>
+    <ul class="liste einladungen">
+        <?php foreach ($frei as $c):
+            $link = $basis . '?s=registrieren&code=' . rawurlencode($c['code']);
+            $text = 'Hi' . ($c['notiz'] ? ' ' . $c['notiz'] : '') . ', hier ist dein Zugang zur MG10-App mit unseren Arbeitsblättern und dem Stundenplan: ' . $link . ' (Code ' . $c['code'] . ', gilt einmal)'; ?>
+        <li class="einladung">
+            <span class="text"><strong><?= e($c['notiz'] ?: 'ohne Namen') ?></strong><small class="code"><?= e($c['code']) ?></small></span>
+            <span class="knoepfe">
+                <a class="knopf pille whatsapp" href="https://wa.me/?text=<?= rawurlencode($text) ?>" target="_blank" rel="noopener">WhatsApp</a>
+                <button type="button" class="knopf pille" data-kopieren="<?= e($text) ?>">Kopieren</button>
+                <form method="post" data-frage="Code für <?= e($c['notiz'] ?: 'ohne Namen') ?> löschen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="einladung_loeschen"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="knopf pille rund" aria-label="Löschen">✕</button></form>
+            </span>
         </li>
         <?php endforeach ?>
     </ul>
+    <?php endif ?>
+
+    <?php if ($benutzt): ?>
+    <h2 class="abschnitt">Schon angemeldet (<?= count($benutzt) ?>)</h2>
+    <ul class="liste">
+        <?php foreach ($benutzt as $c): ?>
+        <li class="zeile-einfach"><span class="text"><strong><?= e($c['benutzt_name']) ?></strong><small class="code"><?= e($c['code']) ?></small></span><span class="status freigegeben">angemeldet</span></li>
+        <?php endforeach ?>
+    </ul>
+    <?php endif ?>
 <?php break; case 'benutzer': ?>
     <ul class="liste">
         <?php foreach ($daten['benutzer'] as $b): ?>

@@ -120,6 +120,21 @@ function admin_aktion(string $aktion, array $ich): string
             meldung('Neuer Code: ' . $code);
             return './?s=admin&b=einladungen';
 
+        case 'einladungen_mehrere':
+            $namen = array_unique(array_filter(array_map(fn($n) => mb_substr(trim($n), 0, 80), preg_split('/[\r\n,;]+/', (string)($_POST['namen'] ?? '')))));
+            if (!$namen) throw new RuntimeException('Bitte mindestens einen Namen eintragen.');
+            if (count($namen) > 40) throw new RuntimeException('Höchstens 40 Namen auf einmal.');
+            $vorhanden = array_map('mb_strtolower', $db->query('SELECT notiz FROM einladungen WHERE benutzt_von IS NULL UNION SELECT name FROM benutzer')->fetchAll(PDO::FETCH_COLUMN));
+            $st = $db->prepare('INSERT INTO einladungen (code, notiz, erstellt_von, erstellt) VALUES (?,?,?,?)');
+            $neu = 0;
+            foreach ($namen as $n) {
+                if (in_array(mb_strtolower($n), $vorhanden, true)) continue;
+                $st->execute([code_erzeugen(), $n, $ich['id'], jetzt()]);
+                $neu++;
+            }
+            meldung($neu ? $neu . ' Einladungen erstellt. Schick jedem seinen Link.' : 'Für alle Namen gibt es schon einen Code oder ein Konto.');
+            return './?s=admin&b=einladungen';
+
         case 'einladung_loeschen':
             $db->prepare('DELETE FROM einladungen WHERE id = ? AND benutzt_von IS NULL')->execute([$id]);
             return './?s=admin&b=einladungen';
