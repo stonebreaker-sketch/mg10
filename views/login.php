@@ -1,5 +1,5 @@
 <div class="login">
-    <div class="logo"><img src="assets/icons/icon-192.png" alt="" width="72" height="72"></div>
+    <div class="logo3d" aria-hidden="true"><div class="logo3d-karte"><img src="assets/icons/logo.jpg?v=2" alt="" width="600" height="600"><span class="glanz"></span></div><div class="logo3d-schatten"></div></div>
     <p class="untertitel">Unterlagen der Klasse MG10, nur für Mitschüler.</p>
     <?php if ($fehler): ?><div class="meldung fehler" role="alert"><?= e($fehler) ?></div><?php endif ?>
 

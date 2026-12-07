@@ -109,6 +109,7 @@ form.inline select { width: auto; padding: 6px 8px; }
 
 .login { max-width: 420px; margin: 6vh auto 0; }
 .logo { text-align: center; }
+.login { padding-top: 8px; }
 .logo img { border-radius: 18px; }
 .login .untertitel { text-align: center; }
 
@@ -151,3 +152,30 @@ form.inline select { width: auto; padding: 6px 8px; }
 .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--leise); text-decoration: none; font-size: .72rem; }
 .tabs a.aktiv { color: var(--akzent); }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Logo: 3D-Karte mit Glanz, leicht schwebend; neigt sich mit Finger oder Maus */
+.kopf-logo { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.logo3d { position: relative; width: min(240px, 64vw); margin: 0 auto 18px; perspective: 900px; }
+.logo3d-karte {
+  position: relative; aspect-ratio: 1; border-radius: 30px; overflow: hidden; background: #000;
+  transform: rotateX(var(--rx, 6deg)) rotateY(var(--ry, -10deg)); transform-style: preserve-3d;
+  box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 0 0 1px rgba(255,255,255,.06),
+              0 28px 50px -18px rgba(0,0,0,.75), 0 10px 20px -10px rgba(0,0,0,.5);
+  animation: schweben 7s ease-in-out infinite; transition: transform .25s ease-out;
+}
+.logo3d-karte img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.glanz {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.28) 48%, rgba(255,255,255,.05) 55%, transparent 65%);
+  background-size: 250% 100%; animation: glanz 5.5s ease-in-out infinite;
+}
+.logo3d-schatten {
+  position: absolute; left: 12%; right: 12%; bottom: -16px; height: 18px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.35), transparent); filter: blur(4px);
+  animation: schatten 7s ease-in-out infinite;
+}
+.logo3d.aktiv .logo3d-karte { animation: none; }
+@keyframes schweben { 0%, 100% { transform: rotateX(6deg) rotateY(-10deg) translateY(0); } 50% { transform: rotateX(-3deg) rotateY(10deg) translateY(-6px); } }
+@keyframes glanz { 0%, 20% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+@keyframes schatten { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.85); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .logo3d-karte, .glanz, .logo3d-schatten { animation: none; } }

@@ -64,3 +64,21 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+
+// Logo auf der Anmeldeseite folgt Finger oder Maus
+(() => {
+  const box = document.querySelector('.logo3d');
+  if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const karte = box.querySelector('.logo3d-karte');
+  const neigen = (x, y) => {
+    const r = karte.getBoundingClientRect();
+    const dx = Math.max(-1, Math.min(1, (x - r.left - r.width / 2) / r.width));
+    const dy = Math.max(-1, Math.min(1, (y - r.top - r.height / 2) / r.height));
+    box.classList.add('aktiv');
+    karte.style.transform = `rotateX(${(-dy * 16).toFixed(1)}deg) rotateY(${(dx * 18).toFixed(1)}deg)`;
+  };
+  const zurueck = () => { box.classList.remove('aktiv'); karte.style.transform = ''; };
+  box.addEventListener('pointermove', (e) => neigen(e.clientX, e.clientY));
+  box.addEventListener('pointerleave', zurueck);
+  box.addEventListener('touchend', zurueck);
+})();
