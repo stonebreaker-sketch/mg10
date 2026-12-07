@@ -179,3 +179,52 @@ form.inline select { width: auto; padding: 6px 8px; }
 @keyframes glanz { 0%, 20% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
 @keyframes schatten { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.85); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .logo3d-karte, .glanz, .logo3d-schatten { animation: none; } }
+
+/* Upload: Ablage, Vorschauleiste, Karten pro Blatt */
+.ablage { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 16px; border: 2px dashed var(--linie); cursor: pointer; }
+.ablage svg { width: 34px; height: 34px; fill: none; stroke: var(--akzent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ablage small { color: var(--leise); max-width: 34ch; }
+.ablage.drueber { border-color: var(--akzent); background: var(--akzent-hell); }
+.leiste { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; margin-bottom: 4px; scrollbar-width: thin; }
+.kachel {
+  flex: none; width: 84px; padding: 0; border: 3px solid var(--linie); border-radius: 12px; background: var(--karte);
+  overflow: hidden; display: flex; flex-direction: column; cursor: pointer; font: inherit; color: var(--text);
+  transition: border-color .3s, box-shadow .3s;
+}
+.kachel img, .kachel .pdf { width: 100%; height: 92px; object-fit: cover; display: grid; place-items: center; background: var(--bg); }
+.kachel .pdf { font-weight: 800; color: var(--rot); letter-spacing: .05em; }
+.kachel small { font-size: .65rem; padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--leise); }
+.kachel.laedt { animation: pulsieren 1.2s ease-in-out infinite; }
+.kachel.fertig { border-color: #22a861; box-shadow: 0 0 0 3px rgba(34,168,97,.25); }
+.kachel.abgewiesen { border-color: var(--rot); opacity: .7; }
+.blattkarte { transition: background-color .4s, border-color .4s; }
+.blattkarte.laedt .ki-status::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--linie); border-top-color: var(--akzent); border-radius: 50%; animation: drehen .8s linear infinite; }
+.kartenkopf { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.kartenkopf strong { overflow-wrap: anywhere; }
+.ki-status { font-size: .85rem; color: var(--leise); }
+.ki-hinweis { font-size: .88rem; background: var(--akzent-hell); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+.warnung { font-size: .88rem; background: var(--gelb-hell); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+.fehlertext { color: var(--rot); font-size: .9rem; }
+.schalter { display: flex; gap: 6px; }
+.schalter label { flex: 1; flex-direction: row !important; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px; border: 1px solid var(--linie); border-radius: 10px; color: var(--text) !important; font-size: .92rem !important; }
+.schalter label:has(input:checked) { border-color: var(--akzent); background: var(--akzent-hell); font-weight: 600; }
+.schalter input { width: 16px; height: 16px; }
+.kartenknoepfe { align-items: center; }
+.fertig-text { display: none; color: #22a861; font-weight: 700; margin-top: 4px; }
+.blattkarte.fertig { border-color: #22a861; background: color-mix(in srgb, #22a861 10%, var(--karte)); }
+.blattkarte.fertig .fertig-text { display: block; }
+.blattkarte.fertig form { opacity: .6; }
+.blattkarte.fertig .kartenknoepfe { display: none; }
+.blattkarte.abgewiesen { border-color: var(--rot); background: var(--rot-hell); }
+.blattkarte.abgewiesen .ki-status { color: var(--rot); font-weight: 600; }
+.bing { animation: bing .55s cubic-bezier(.2, 1.6, .4, 1); }
+.abschluss {
+  position: sticky; bottom: calc(var(--tabs) + env(safe-area-inset-bottom) + 8px); z-index: 4; display: flex; align-items: center; gap: 10px;
+  justify-content: space-between; padding: 10px 12px; margin: 14px 0; border-radius: var(--radius);
+  background: var(--karte); border: 1px solid var(--linie); box-shadow: 0 8px 24px -10px rgba(0,0,0,.35);
+}
+.abschluss span { font-size: .9rem; color: var(--leise); }
+@keyframes pulsieren { 50% { opacity: .55; } }
+@keyframes drehen { to { transform: rotate(360deg); } }
+@keyframes bing { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .bing, .kachel.laedt { animation: none; } }

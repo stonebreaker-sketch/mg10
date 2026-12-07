@@ -25,8 +25,8 @@ function ki_vorschlag(int $uploadId): ?array
         . "Schau dir die Datei an und antworte nur mit dem JSON-Schema.\n\n"
         . "Fächer:\n" . implode("\n", $faecher) . "\n\n"
         . "Vorhandene Blätter:\n" . ($blaetter ? implode("\n", $blaetter) : '(noch keine)') . "\n\n"
-        . "Angaben des Schülers: Art = {$u['art']}, Titel = \"{$u['titel']}\", Notiz = \"{$u['notiz']}\".\n\n"
-        . "Bestimme: fach (Kürzel), titel (kurz, Thema des Blatts), ausgefuellt (true, wenn Antworten eingetragen sind), "
+        . "Dateiname: \"{$u['original']}\".\n\n"
+        . "Bestimme: fach (Kürzel), titel (kurz und eindeutig, z. B. \"AB2 Schallwahrnehmung: vertikale Ebene\"), thema (wenige Stichworte zum Inhalt), ausgefuellt (true, wenn Antworten eingetragen sind), "
         . "lesbar (false, wenn Handschrift oder Scan schwer lesbar ist), gleiches_blatt (ID eines vorhandenen Blatts, das dasselbe Arbeitsblatt ist, sonst 0), "
         . "klassenarbeit (true, wenn es eine benotete Klassenarbeit oder Prüfung mit Namen ist), begruendung (ein Satz auf Deutsch).";
 
@@ -38,10 +38,11 @@ function ki_vorschlag(int $uploadId): ?array
     $schema = [
         'type' => 'object',
         'additionalProperties' => false,
-        'required' => ['fach', 'titel', 'ausgefuellt', 'lesbar', 'gleiches_blatt', 'klassenarbeit', 'begruendung'],
+        'required' => ['fach', 'titel', 'thema', 'ausgefuellt', 'lesbar', 'gleiches_blatt', 'klassenarbeit', 'begruendung'],
         'properties' => [
             'fach' => ['type' => 'string'],
             'titel' => ['type' => 'string'],
+            'thema' => ['type' => 'string'],
             'ausgefuellt' => ['type' => 'boolean'],
             'lesbar' => ['type' => 'boolean'],
             'gleiches_blatt' => ['type' => 'integer'],
@@ -56,7 +57,7 @@ function ki_vorschlag(int $uploadId): ?array
         'text' => ['format' => ['type' => 'json_schema', 'name' => 'vorschlag', 'strict' => true, 'schema' => $schema]],
     ];
 
-    $ch = curl_init('https://api.openai.com/v1/responses');
+    $ch = curl_init(OPENAI_URL);
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,

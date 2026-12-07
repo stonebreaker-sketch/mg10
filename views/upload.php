@@ -1,55 +1,34 @@
 <?php
-$vorArt = in_array($_GET['art'] ?? '', ['neu', 'leer', 'loesung'], true) ? $_GET['art'] : 'neu';
-$vorBlatt = (int)($_GET['blatt'] ?? 0);
-$vorFach = (int)($_GET['fach'] ?? 0);
 $statusText = ['eingereicht' => 'wartet auf Prüfung', 'freigegeben' => 'online', 'abgelehnt' => 'abgelehnt'];
+$daten = [
+    'csrf' => csrf_token(),
+    'ki' => OPENAI_API_KEY !== '',
+    'faecher' => array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name']], $faecherListe),
+    'blaetter' => array_map(fn($b) => ['id' => (int)$b['id'], 'titel' => $b['titel'], 'kuerzel' => $b['kuerzel'], 'leer' => (bool)$b['hat_leer'], 'loesung' => (bool)$b['hat_loesung']], $blaetterListe),
+];
 ?>
-<form method="post" enctype="multipart/form-data" class="karte formular" id="uploadForm">
-    <?= csrf_feld() ?>
-    <input type="hidden" name="aktion" value="upload">
-    <input type="hidden" name="MAX_FILE_SIZE" value="<?= MAX_UPLOAD ?>">
+<script>window.MG10 = <?= json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 
-    <fieldset class="wahl">
-        <legend>Was lädst du hoch?</legend>
-        <label><input type="radio" name="art" value="neu" <?= $vorArt === 'neu' ? 'checked' : '' ?>> Neues Arbeitsblatt (leer)</label>
-        <label><input type="radio" name="art" value="loesung" <?= $vorArt === 'loesung' ? 'checked' : '' ?>> Lösung zu einem Blatt</label>
-        <label><input type="radio" name="art" value="leer" <?= $vorArt === 'leer' ? 'checked' : '' ?>> Fehlende leere Fassung</label>
-    </fieldset>
+<label class="ablage karte" id="ablage">
+    <input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+    <strong>Blätter auswählen</strong>
+    <small>PDF, JPG oder PNG, je höchstens 6 MB. Mehrere auf einmal gehen.<?= OPENAI_API_KEY !== '' ? ' Die App erkennt Lernfeld, Titel und ob das Blatt ausgefüllt ist.' : '' ?></small>
+</label>
 
-    <div data-fuer="neu">
-        <label>Lernfeld / Fach
-            <select name="fach_id">
-                <option value="">Bitte wählen</option>
-                <?php foreach ($faecherListe as $f): ?><option value="<?= (int)$f['id'] ?>" <?= $vorFach === (int)$f['id'] ? 'selected' : '' ?>><?= e($f['kuerzel'] . ' · ' . $f['name']) ?></option><?php endforeach ?>
-            </select>
-        </label>
-        <label>Titel oder Thema<input name="titel" maxlength="150" placeholder="z. B. AB4 Mikrofone"></label>
-    </div>
+<div class="leiste" id="leiste" hidden></div>
+<div id="karten"></div>
 
-    <div data-fuer="loesung leer">
-        <label>Zu welchem Blatt?
-            <select name="blatt_id">
-                <option value="">Bitte wählen</option>
-                <?php foreach ($blaetterListe as $b): ?>
-                <option value="<?= (int)$b['id'] ?>" data-leer="<?= (int)$b['hat_leer'] ?>" data-loesung="<?= (int)$b['hat_loesung'] ?>" <?= $vorBlatt === (int)$b['id'] ? 'selected' : '' ?>><?= e($b['kuerzel'] . ' · ' . $b['titel']) ?></option>
-                <?php endforeach ?>
-            </select>
-        </label>
-        <p class="hinweis klein">Es werden nur Blätter angezeigt, bei denen das noch fehlt.</p>
-    </div>
+<div class="abschluss" id="abschluss" hidden>
+    <span id="abschlussText"></span>
+    <button type="button" class="knopf haupt" id="alleSpeichern">Beenden und speichern</button>
+</div>
 
-    <label>Datei (PDF, JPG oder PNG, höchstens 6 MB)
-        <input type="file" name="datei" accept="application/pdf,image/jpeg,image/png" required>
-    </label>
-    <label data-fuer="loesung" class="check"><input type="checkbox" name="lesbar" value="1"> Die Lösung ist gut lesbar (keine Klassenarbeit, kein Name)</label>
-    <label>Notiz (optional)<input name="notiz" maxlength="500" placeholder="z. B. Datum oder Lehrer"></label>
-    <button class="knopf haupt">Hochladen</button>
-    <p class="hinweis klein">Alles wird erst geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
-</form>
+<p class="hinweis klein">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
 
 <?php if ($meine): ?>
 <h2 class="abschnitt">Meine Uploads</h2>
-<ul class="liste">
+<ul class="liste" id="meine">
     <?php foreach ($meine as $u): ?>
     <li class="zeile-einfach">
         <span class="text"><strong><?= e($u['titel'] ?: $u['original']) ?></strong><small><?= e($u['fach'] ?? '') ?> · <?= date('d.m.Y', strtotime($u['erstellt'])) ?></small></span>

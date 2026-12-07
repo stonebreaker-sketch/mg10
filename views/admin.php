@@ -100,7 +100,7 @@ case 'einladungen': ?>
         <div class="zeile-einfach">
             <span class="text">
                 <strong><?= e($u['titel'] ?: $u['original']) ?></strong>
-                <small><?= $artText[$u['art']] ?? e($u['art']) ?> · <?= e($u['fach'] ?? 'ohne Fach') ?><?= $u['blatt_titel'] ? ' · zu „' . e($u['blatt_titel']) . '“' : '' ?></small>
+                <small><?= $artText[$u['art']] ?? e($u['art']) ?><?= $u['art'] === 'neu' ? ' (' . (($u['als'] ?? '') === 'loesung' ? 'mit Lösung' : 'leer') . ')' : '' ?> · <?= e($u['fach'] ?? 'ohne Fach') ?><?= $u['blatt_titel'] ? ' · zu „' . e($u['blatt_titel']) . '“' : '' ?></small>
                 <small>von <?= e($u['von'] ?? 'gelöscht') ?> · <?= date('d.m.Y H:i', strtotime($u['erstellt'])) ?> · <?= groesse((int)$u['groesse']) ?></small>
                 <?php if ($u['notiz']): ?><small>Notiz: <?= e($u['notiz']) ?></small><?php endif ?>
             </span>
@@ -131,10 +131,10 @@ case 'einladungen': ?>
             <div data-ziel-fuer="neu">
                 <div class="reihe">
                     <label>Fach<select name="fach_id"><?php foreach ($daten['faecher'] as $f): ?><option value="<?= (int)$f['id'] ?>" <?= (int)$f['id'] === (int)$u['fach_id'] || (!$u['fach_id'] && ($ki['fach'] ?? '') === $f['kuerzel']) ? 'selected' : '' ?>><?= e($f['kuerzel']) ?></option><?php endforeach ?></select></label>
-                    <label class="schmal">Datei ist<select name="als"><option value="leer">leer</option><option value="loesung" <?= !empty($ki['ausgefuellt']) ? 'selected' : '' ?>>Lösung</option></select></label>
+                    <label class="schmal">Datei ist<select name="als"><option value="leer">leer</option><option value="loesung" <?= ($u['als'] ?? '') === 'loesung' ? 'selected' : '' ?>>Lösung</option></select></label>
                 </div>
                 <label>Titel<input name="titel" value="<?= e($u['titel'] ?: ($ki['titel'] ?? '')) ?>"></label>
-                <label>Thema<input name="thema" value=""></label>
+                <label>Thema<input name="thema" value="<?= e($u['thema'] ?? '') ?>"></label>
             </div>
             <div data-ziel-fuer="leer loesung">
                 <label>Blatt<select name="blatt_id"><option value="">Bitte wählen</option><?php foreach ($daten['blaetter'] as $b): ?><option value="<?= (int)$b['id'] ?>" <?= (int)$b['id'] === $vorBlatt ? 'selected' : '' ?>>#<?= (int)$b['id'] ?> <?= e($b['kuerzel'] . ' · ' . $b['titel']) ?><?= $b['hat_leer'] ? '' : ' (leer fehlt)' ?><?= $b['hat_loesung'] ? '' : ' (Lösung fehlt)' ?></option><?php endforeach ?></select></label>

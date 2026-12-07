@@ -46,21 +46,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION = [];
                 session_destroy();
                 weiter('./');
-            case 'upload':
-                require __DIR__ . '/lib/upload.php';
-                $id = upload_annehmen($ich);
-                meldung('Danke! Dein Upload wartet jetzt auf die Prüfung.');
-                // Antwort sofort schicken, KI-Vorschlag danach im Hintergrund holen (wenn der Server das kann)
-                header('Location: ./?s=upload', true, 303);
-                if (function_exists('fastcgi_finish_request')) {
-                    session_write_close();
-                    fastcgi_finish_request();
-                    require_once __DIR__ . '/lib/ki.php';
-                    ignore_user_abort(true);
-                    set_time_limit(120);
-                    try { ki_vorschlag($id); } catch (Throwable) {}
-                }
-                exit;
             case 'passwort':
                 $st = db()->prepare('SELECT pass_hash FROM benutzer WHERE id = ?');
                 $st->execute([$ich['id']]);
@@ -102,7 +87,7 @@ switch ($seite) {
         $faecherListe = faecher();
         $blaetterListe = db()->query('SELECT b.id, b.titel, b.fach_id, b.datei_leer IS NOT NULL AS hat_leer, b.datei_loesung IS NOT NULL AS hat_loesung, f.kuerzel
                                       FROM blaetter b JOIN faecher f ON f.id = b.fach_id ORDER BY f.sort, b.sort, b.titel')->fetchAll();
-        $st = db()->prepare('SELECT u.*, f.name AS fach FROM uploads u LEFT JOIN faecher f ON f.id = u.fach_id WHERE benutzer_id = ? ORDER BY u.id DESC LIMIT 20');
+        $st = db()->prepare("SELECT u.*, f.name AS fach FROM uploads u LEFT JOIN faecher f ON f.id = u.fach_id WHERE benutzer_id = ? AND status != 'entwurf' ORDER BY u.id DESC LIMIT 20");
         $st->execute([$ich['id']]);
         $meine = $st->fetchAll();
         $titel = 'Upload';

@@ -78,7 +78,8 @@ function admin_aktion(string $aktion, array $ich): string
             $st->execute([$id]);
             $datei = $st->fetchColumn() ?: throw new RuntimeException('Upload nicht gefunden.');
             @unlink(EINGANG_DIR . '/' . $datei);
-            $db->prepare("UPDATE uploads SET status = 'abgelehnt', grund = ?, erledigt = ? WHERE id = ?")->execute([trim((string)($_POST['grund'] ?? '')), jetzt(), $id]);
+            // Prüfsumme freigeben, damit dieselbe Datei später noch einmal eingereicht werden kann
+            $db->prepare("UPDATE uploads SET status = 'abgelehnt', sha = sha || ':x' || id, grund = ?, erledigt = ? WHERE id = ?")->execute([trim((string)($_POST['grund'] ?? '')), jetzt(), $id]);
             meldung('Abgelehnt und Datei gelöscht.');
             return './?s=admin';
 

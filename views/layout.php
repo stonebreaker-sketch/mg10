@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $titel */
 $tab = $tab ?? '';
-$v = '2';
+$v = '3';
 $m = meldung();
 $tabs = [
     'start' => ['Lernfelder', './', '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h12v2"/>'],
@@ -25,6 +25,7 @@ if (!empty($ich) && $ich['rolle'] === 'admin') $tabs['admin'] = ['Admin', './?s=
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
 <script src="assets/app.js?v=<?= $v ?>" defer></script>
+<?php if ($view === 'upload'): ?><script src="assets/upload.js?v=<?= $v ?>" defer></script><?php endif ?>
 </head>
 <body class="<?= empty($ich) ? 'ohne-nav' : 'mit-nav' ?>">
 <header class="kopf">

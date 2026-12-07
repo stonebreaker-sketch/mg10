@@ -29,6 +29,7 @@ if (!is_array($CFG)) $CFG = [];
 define('APP_NAME', 'MG10');
 define('EINLADUNGSCODE', (string)($CFG['einladungscode'] ?? (getenv('EINLADUNGSCODE') ?: '')));
 define('OPENAI_API_KEY', (string)($CFG['openai_api_key'] ?? (getenv('OPENAI_API_KEY') ?: '')));
+define('OPENAI_URL', (string)($CFG['openai_url'] ?? 'https://api.openai.com/v1/responses'));
 define('OPENAI_MODEL', (string)($CFG['openai_model'] ?? 'gpt-5-mini'));
 define('DATA_DIR', (string)($CFG['data_dir'] ?? (__DIR__ . '/../api/data')));
 define('DB_FILE', DATA_DIR . '/mg10.sqlite');
@@ -143,6 +144,14 @@ function migrieren(PDO $db): void
         PRAGMA user_version = 1;
         SQL);
         grunddaten($db);
+    }
+    if ($v < 2) {
+        // v2: Upload in zwei Schritten (Entwurf mit KI-Vorschlag, dann Speichern); neues Blatt kann leer oder Lösung sein
+        $db->exec(<<<SQL
+        ALTER TABLE uploads ADD COLUMN als TEXT NOT NULL DEFAULT 'leer';
+        ALTER TABLE uploads ADD COLUMN thema TEXT NOT NULL DEFAULT '';
+        PRAGMA user_version = 2;
+        SQL);
     }
 }
 
@@ -400,7 +409,11 @@ function dublette(string $sha): ?string
     if ($r = $st->fetch()) return '„' . $r['titel'] . '“ (' . $r['name'] . ')';
     $st = db()->prepare("SELECT original, status FROM uploads WHERE sha = ? AND status != 'abgelehnt'");
     $st->execute([$sha]);
-    if ($r = $st->fetch()) return 'einem Upload, der schon ' . ($r['status'] === 'eingereicht' ? 'auf Prüfung wartet' : 'freigegeben ist');
+    if ($r = $st->fetch()) return match ($r['status']) {
+        'entwurf' => 'deinem Upload, der noch nicht gespeichert ist',
+        'eingereicht' => 'einem Upload, der schon auf Prüfung wartet',
+        default => 'einem Upload, der schon freigegeben ist',
+    };
     return null;
 }
 
