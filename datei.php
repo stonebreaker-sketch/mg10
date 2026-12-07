@@ -16,6 +16,12 @@ if ($art === 'eingang') {
     $r = $st->fetch();
     $pfad = $r ? EINGANG_DIR . '/' . $r['datei'] : '';
     $name = $r['original'] ?? 'datei';
+} elseif ($art === 'termin') {
+    $st = db()->prepare('SELECT datei, typ, original FROM termin_dateien WHERE id = ?');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    $pfad = $r ? TERMIN_DIR . '/' . basename($r['datei']) : '';
+    $name = $r['original'] ?? 'datei';
 } else {
     $art = $art === 'loesung' ? 'loesung' : 'leer';
     $b = blatt($id);

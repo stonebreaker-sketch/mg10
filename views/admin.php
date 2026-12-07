@@ -82,7 +82,7 @@ case 'einladungen':
     <ul class="liste konten">
         <?php foreach ($daten['benutzer'] as $b): ?>
         <li class="zeile-einfach">
-            <span class="text"><strong><?= e($b['name']) ?></strong><small><?= e($b['email']) ?> · <?= (int)$b['uploads'] ?> Uploads</small><small>Seit <?= date('d.m.Y, H:i', strtotime($b['erstellt'])) ?> Uhr<?= ['klasse' => ' · Klassencode', 'einladung' => ' · Einzelcode', 'start' => ' · Start-Code'][$b['ueber'] ?? ''] ?? '' ?></small><small>zuletzt da <?= $b['letzter_login'] ? date('d.m.Y', strtotime($b['letzter_login'])) : '–' ?></small></span>
+            <span class="text"><strong><?= e($b['name']) ?></strong><small><?= e($b['email']) ?> · <?= (int)$b['uploads'] ?> Uploads</small><small>Seit <?= date('d.m.Y, H:i', strtotime($b['erstellt'])) ?> Uhr<?= ['klasse' => ' · Klassencode', 'einladung' => ' · Einzelcode', 'start' => ' · Start-Code'][$b['ueber'] ?? ''] ?? '' ?></small></span>
             <?php if ((int)$b['id'] !== (int)$ich['id']): ?>
             <form method="post" class="inline"><?= csrf_feld() ?><input type="hidden" name="aktion" value="rolle"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
                 <select name="rolle" data-auto><option value="schueler">Mitschüler</option><option value="admin" <?= $b['rolle'] === 'admin' ? 'selected' : '' ?>>Admin</option></select>

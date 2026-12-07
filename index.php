@@ -55,9 +55,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 meldung('Passwort geändert.');
                 weiter('./?s=konto');
             case 'termin':
-                termin_speichern($ich, $_POST);
+                $tid = termin_speichern($ich, $_POST);
                 meldung('Termin eingetragen.');
-                weiter('./?s=stundenplan&tag=' . rawurlencode((string)$_POST['datum']));
+                weiter('./?s=stundenplan&tag=' . rawurlencode((string)$_POST['datum']) . '#termin-' . $tid);
+            case 'themen':
+                termin_themen_speichern($ich, (int)($_POST['termin'] ?? 0), (string)($_POST['themen'] ?? ''));
+                meldung('Gespeichert. Danke!');
+                weiter('./?s=stundenplan#termin-' . (int)($_POST['termin'] ?? 0));
+            case 'termin_datei':
+                $dateien = hochgeladene_dateien('dateien');
+                if (!$dateien) throw new RuntimeException('Keine Datei angekommen.');
+                foreach ($dateien as $f) termin_datei_hochladen($ich, (int)($_POST['termin'] ?? 0), $f);
+                meldung(count($dateien) === 1 ? 'Datei hochgeladen.' : count($dateien) . ' Dateien hochgeladen.');
+                weiter('./?s=stundenplan#termin-' . (int)($_POST['termin'] ?? 0));
+            case 'termin_datei_loeschen':
+                $tid = termin_datei_loeschen($ich, (int)($_POST['id'] ?? 0));
+                meldung('Datei gelöscht.');
+                weiter('./?s=stundenplan#termin-' . $tid);
+            case 'beitrag_loeschen':
+                $tid = beitrag_loeschen($ich, (int)($_POST['id'] ?? 0));
+                meldung('Eintrag entfernt.');
+                weiter('./?s=stundenplan#termin-' . $tid);
+            case 'willkommen':
+                db()->prepare('UPDATE benutzer SET willkommen = 1 WHERE id = ?')->execute([$ich['id']]);
+                weiter('./');
             case 'beitrag':
                 beitrag_speichern($ich, (int)($_POST['termin'] ?? 0), (string)($_POST['text'] ?? ''));
                 meldung(trim((string)($_POST['text'] ?? '')) === '' ? 'Dein Eintrag ist entfernt.' : 'Eingetragen. Danke!');

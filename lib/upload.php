@@ -27,6 +27,8 @@ function upload_datei(array $ich, ?array $f): int
     $typ = dateityp($f['tmp_name']);
     if (!$typ) throw new RuntimeException('Erlaubt sind nur PDF, JPG und PNG.');
 
+    metadaten_entfernen($f['tmp_name'], $typ); // Standort und Kameradaten aus Fotos entfernen
+    clearstatcache(true, $f['tmp_name']); $f['size'] = filesize($f['tmp_name']);
     $sha = hash_file('sha256', $f['tmp_name']);
     if ($wo = dublette($sha)) throw new RuntimeException('Gibt es schon: ' . $wo . '.');
     $st = db()->prepare('SELECT COUNT(*) FROM uploads WHERE benutzer_id = ? AND erstellt >= ?');

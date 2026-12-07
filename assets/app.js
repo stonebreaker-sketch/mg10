@@ -157,3 +157,16 @@
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
 })();
+
+(() => {
+  // Dateiauswahl: im Formular sofort senden bzw. den Namen anzeigen
+  document.querySelectorAll('input[type=file][data-autosenden]').forEach((i) => i.addEventListener('change', () => {
+    if (!i.files.length) return;
+    const s = i.closest('label').querySelector('span'); if (s) s.textContent = 'Wird hochgeladen …';
+    i.form.submit();
+  }));
+  document.querySelectorAll('[data-dateiname]').forEach((s) => {
+    const i = s.parentElement.querySelector('input[type=file]'); const t = s.textContent;
+    i.addEventListener('change', () => { s.textContent = i.files.length === 1 ? i.files[0].name : i.files.length > 1 ? i.files.length + ' Dateien gewählt' : t; });
+  });
+})();

@@ -14,6 +14,18 @@
     <?php endif ?>
     <p class="mitte"><a class="knopf" href="./">Alle Fächer</a></p>
 <?php else: ?>
+    <?php if (empty($ich['willkommen'])): $vorname = explode(' ', trim($ich['name']))[0]; ?>
+    <section class="willkommen karte">
+        <h2>Hi <?= e($vorname) ?>! 👋</h2>
+        <p>Schön, dass du da bist. Hier sammeln wir alles für die MG10.</p>
+        <ul>
+            <li style="--w:#2f72c0;--wh:#cfe2f8"><span class="w-ico"><?= ui_symbol('lernfelder') ?></span><span><strong>Lernfelder</strong>Alle Arbeitsblätter, leer und mit Lösung.</span></li>
+            <li style="--w:#6d4fc4;--wh:#e0d6f8"><span class="w-ico"><?= ui_symbol('stundenplan') ?></span><span><strong>Stundenplan</strong>Tipp auf eine Stunde und trag Klassenarbeiten, Ausfälle oder Events ein.</span></li>
+            <li style="--w:#16866f;--wh:#c6ede1"><span class="w-ico"><?= ui_symbol('upload') ?></span><span><strong>Upload</strong>Neue Blätter hochladen. Sie werden kurz geprüft und dann für alle freigeschaltet.</span></li>
+        </ul>
+        <form method="post"><?= csrf_feld() ?><input type="hidden" name="aktion" value="willkommen"><button class="knopf haupt gross">Viel Spaß! Los geht's</button></form>
+    </section>
+    <?php endif ?>
     <?php foreach ($events as $t): $n = count($eventBeitraege[(int)$t['id']] ?? []); ?>
     <a class="event-hinweis" href="./?s=stundenplan#termin-<?= (int)$t['id'] ?>">
         <span class="event-ico"><?= ui_symbol('kalender') ?></span>

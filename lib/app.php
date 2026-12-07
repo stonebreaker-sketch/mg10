@@ -37,6 +37,7 @@ define('DATA_DIR', (string)($CFG['data_dir'] ?? (__DIR__ . '/../api/data')));
 define('DB_FILE', DATA_DIR . '/mg10.sqlite');
 define('FILES_DIR', DATA_DIR . '/dateien');     // freigegebene Blätter
 define('EINGANG_DIR', DATA_DIR . '/eingang');   // eingereichte Uploads, noch nicht geprüft
+define('TERMIN_DIR', DATA_DIR . '/termine');    // Themenzettel zu Klassenarbeiten
 define('BESTAND_DIR', __DIR__ . '/../bestand'); // Grundbestand aus dem Repo
 define('MAX_UPLOAD', 6 * 1024 * 1024);
 define('ERLAUBTE_TYPEN', ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png']);
@@ -47,7 +48,7 @@ function db(): PDO
 {
     static $pdo = null;
     if ($pdo) return $pdo;
-    foreach ([DATA_DIR, FILES_DIR, EINGANG_DIR] as $d) if (!is_dir($d)) mkdir($d, 0770, true);
+    foreach ([DATA_DIR, FILES_DIR, EINGANG_DIR, TERMIN_DIR] as $d) if (!is_dir($d)) mkdir($d, 0770, true);
     // Schutz des Datenordners, auch wenn er beim Deploy ausgelassen wurde
     if (!is_file(DATA_DIR . '/.htaccess')) @file_put_contents(DATA_DIR . '/.htaccess', "Require all denied\nDeny from all\n");
     $pdo = new PDO('sqlite:' . DB_FILE);
@@ -204,6 +205,35 @@ function migrieren(PDO $db): void
         PRAGMA user_version = 7;
         SQL);
     }
+    if ($v < 8) {
+        // v8: Klassenarbeit mit "Was kommt dran" und Dateien
+        $db->exec(<<<SQL
+        ALTER TABLE termine ADD COLUMN themen TEXT NOT NULL DEFAULT '';
+        ALTER TABLE termine ADD COLUMN themen_von INTEGER;
+        CREATE TABLE termin_dateien (
+            id INTEGER PRIMARY KEY,
+            termin_id INTEGER NOT NULL REFERENCES termine(id) ON DELETE CASCADE,
+            benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE SET NULL,
+            datei TEXT NOT NULL,
+            typ TEXT NOT NULL,
+            original TEXT NOT NULL,
+            groesse INTEGER NOT NULL,
+            erstellt TEXT NOT NULL
+        );
+        PRAGMA user_version = 8;
+        SQL);
+    }
+    if ($v < 9) {
+        // v9: kurze Einführung nach der ersten Anmeldung (bestehender Admin hat sie schon gesehen)
+        $db->exec("ALTER TABLE benutzer ADD COLUMN willkommen INTEGER NOT NULL DEFAULT 0; UPDATE benutzer SET willkommen = 1 WHERE rolle = 'admin'; PRAGMA user_version = 9;");
+    }
+    if ($v < 10) {
+        // v10: Datensparsamkeit. Keine IP-Adressen, kein "zuletzt da", Fotos ohne Standort und Kameradaten.
+        $db->exec("DELETE FROM login_versuche; UPDATE benutzer SET letzter_login = NULL; PRAGMA user_version = 10;");
+        foreach ([FILES_DIR, EINGANG_DIR, TERMIN_DIR] as $ordner) {
+            foreach (array_merge(glob($ordner . '/*.jpg') ?: [], glob($ordner . '/*.png') ?: []) as $datei) metadaten_entfernen($datei, str_ends_with($datei, '.png') ? 'image/png' : 'image/jpeg');
+        }
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -224,7 +254,7 @@ function termine(string $von, ?string $bis = null, int $limit = 100): array
     return $st->fetchAll();
 }
 
-function termin_speichern(array $ich, array $p): void
+function termin_speichern(array $ich, array $p): int
 {
     $datum = (string)($p['datum'] ?? '');
     $d = DateTime::createFromFormat('!Y-m-d', $datum);
@@ -236,6 +266,85 @@ function termin_speichern(array $ich, array $p): void
     if ($text === '' && $fach === '') throw new RuntimeException('Bitte kurz schreiben, worum es geht.');
     db()->prepare('INSERT INTO termine (datum, art, fach, text, benutzer_id, erstellt) VALUES (?,?,?,?,?,?)')
         ->execute([$datum, $art, $fach, $text, $ich['id'], jetzt()]);
+    $id = (int)db()->lastInsertId();
+    if ($art === 'klassenarbeit') {
+        if (trim((string)($p['themen'] ?? '')) !== '') termin_themen_speichern($ich, $id, (string)$p['themen']);
+        foreach (hochgeladene_dateien('dateien') as $f) termin_datei_hochladen($ich, $id, $f);
+    }
+    return $id;
+}
+
+/** $_FILES[feld] mit mehreren Dateien als Liste */
+function hochgeladene_dateien(string $feld): array
+{
+    $f = $_FILES[$feld] ?? null;
+    if (!$f || !is_array($f['name'] ?? null)) return $f && ($f['error'] ?? 4) !== UPLOAD_ERR_NO_FILE ? [$f] : [];
+    $aus = [];
+    foreach ($f['name'] as $i => $_) {
+        if (($f['error'][$i] ?? 4) === UPLOAD_ERR_NO_FILE) continue;
+        $aus[] = ['name' => $f['name'][$i], 'tmp_name' => $f['tmp_name'][$i], 'error' => $f['error'][$i], 'size' => $f['size'][$i]];
+    }
+    return array_slice($aus, 0, 10);
+}
+
+function klassenarbeit(int $id): array
+{
+    $st = db()->prepare("SELECT * FROM termine WHERE id = ? AND art = 'klassenarbeit'");
+    $st->execute([$id]);
+    $t = $st->fetch();
+    if (!$t) throw new RuntimeException('Diese Klassenarbeit gibt es nicht mehr.');
+    return $t;
+}
+
+/** Was kommt dran: darf jeder aus der Klasse ergänzen */
+function termin_themen_speichern(array $ich, int $id, string $text): void
+{
+    klassenarbeit($id);
+    $text = trim(mb_substr(str_replace("\r", '', $text), 0, 2000));
+    db()->prepare('UPDATE termine SET themen = ?, themen_von = ? WHERE id = ?')->execute([$text, $text === '' ? null : $ich['id'], $id]);
+}
+
+function termin_datei_hochladen(array $ich, int $id, array $f): void
+{
+    klassenarbeit($id);
+    if (in_array($f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $f['size'] > MAX_UPLOAD) throw new RuntimeException('Größer als 6 MB. Bitte verkleinern.');
+    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) throw new RuntimeException('Upload fehlgeschlagen. Bitte noch einmal versuchen.');
+    $typ = dateityp($f['tmp_name']);
+    if (!$typ) throw new RuntimeException('Erlaubt sind nur PDF, JPG und PNG.');
+    metadaten_entfernen($f['tmp_name'], $typ);
+    clearstatcache(true, $f['tmp_name']); $f['size'] = filesize($f['tmp_name']);
+    $st = db()->prepare('SELECT COUNT(*) FROM termin_dateien WHERE termin_id = ?');
+    $st->execute([$id]);
+    if ((int)$st->fetchColumn() >= 15) throw new RuntimeException('Mehr als 15 Dateien pro Klassenarbeit gehen nicht.');
+    $name = $id . '-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.' . ERLAUBTE_TYPEN[$typ];
+    if (!move_uploaded_file($f['tmp_name'], TERMIN_DIR . '/' . $name)) throw new RuntimeException('Datei konnte nicht gespeichert werden.');
+    $original = mb_substr(basename((string)$f['name']), 0, 150) ?: 'Datei';
+    db()->prepare('INSERT INTO termin_dateien (termin_id, benutzer_id, datei, typ, original, groesse, erstellt) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$id, $ich['id'], $name, $typ, $original, (int)$f['size'], jetzt()]);
+}
+
+/** [termin_id => [datei, …]] */
+function termin_dateien(array $terminIds): array
+{
+    $terminIds = array_values(array_filter(array_map('intval', $terminIds)));
+    if (!$terminIds) return [];
+    $st = db()->prepare('SELECT d.*, b.name FROM termin_dateien d LEFT JOIN benutzer b ON b.id = d.benutzer_id WHERE d.termin_id IN (' . implode(',', array_fill(0, count($terminIds), '?')) . ') ORDER BY d.erstellt, d.id');
+    $st->execute($terminIds);
+    $aus = [];
+    foreach ($st->fetchAll() as $r) $aus[(int)$r['termin_id']][] = $r;
+    return $aus;
+}
+
+function termin_datei_loeschen(array $ich, int $dateiId): int
+{
+    $st = db()->prepare('SELECT * FROM termin_dateien WHERE id = ?');
+    $st->execute([$dateiId]);
+    $d = $st->fetch();
+    if (!$d) return 0;
+    if ((int)$d['benutzer_id'] !== (int)$ich['id'] && $ich['rolle'] !== 'admin') throw new RuntimeException('Nur wer die Datei hochgeladen hat oder der Admin kann sie löschen.');
+    db()->prepare('DELETE FROM termin_dateien WHERE id = ?')->execute([$dateiId]);
+    @unlink(TERMIN_DIR . '/' . basename($d['datei']));
+    return (int)$d['termin_id'];
 }
 
 /** Mitbringliste: [termin_id => [[name, text, benutzer_id], …]] */
@@ -264,6 +373,18 @@ function beitrag_speichern(array $ich, int $terminId, string $text): void
         ->execute([$terminId, $ich['id'], $text, jetzt()]);
 }
 
+/** Admin darf jeden Eintrag der Mitbringliste entfernen, sonst nur den eigenen */
+function beitrag_loeschen(array $ich, int $id): int
+{
+    $st = db()->prepare('SELECT termin_id, benutzer_id FROM beitraege WHERE id = ?');
+    $st->execute([$id]);
+    $b = $st->fetch();
+    if (!$b) return 0;
+    if ((int)$b['benutzer_id'] !== (int)$ich['id'] && $ich['rolle'] !== 'admin') throw new RuntimeException('Du kannst nur deinen eigenen Eintrag entfernen.');
+    db()->prepare('DELETE FROM beitraege WHERE id = ?')->execute([$id]);
+    return (int)$b['termin_id'];
+}
+
 function termin_loeschen(array $ich, int $id): void
 {
     $st = db()->prepare('SELECT benutzer_id FROM termine WHERE id = ?');
@@ -271,6 +392,7 @@ function termin_loeschen(array $ich, int $id): void
     $von = $st->fetchColumn();
     if ($von === false) return;
     if ((int)$von !== (int)$ich['id'] && $ich['rolle'] !== 'admin') throw new RuntimeException('Nur wer den Termin eingetragen hat oder der Admin kann ihn löschen.');
+    foreach (termin_dateien([$id])[$id] ?? [] as $d) @unlink(TERMIN_DIR . '/' . basename($d['datei']));
     db()->prepare('DELETE FROM termine WHERE id = ?')->execute([$id]);
 }
 
@@ -359,7 +481,7 @@ function benutzer(): ?array
     session_starten();
     $id = (int)($_SESSION['benutzer'] ?? 0);
     if (!$id) return $u = null;
-    $st = db()->prepare('SELECT id, name, email, rolle FROM benutzer WHERE id = ?');
+    $st = db()->prepare('SELECT id, name, email, rolle, willkommen FROM benutzer WHERE id = ?');
     $st->execute([$id]);
     return $u = ($st->fetch() ?: null);
 }
@@ -383,20 +505,22 @@ function csrf_pruefen(): void
     }
 }
 
+/** Schutz vor Passwort-Raten ohne IP-Adresse: nur ein Hash der eingegebenen Mail, nach 75 Minuten gelöscht */
+function versuch_schluessel(string $email): string { return 'mail:' . hash('sha256', mb_strtolower(trim($email))); }
+
 function zu_viele_versuche(string $email): bool
 {
     $grenze = time() - 15 * 60;
     db()->prepare('DELETE FROM login_versuche WHERE zeit < ?')->execute([$grenze - 3600]);
-    $st = db()->prepare('SELECT COUNT(*) FROM login_versuche WHERE schluessel IN (?, ?) AND zeit >= ?');
-    $st->execute(['ip:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 'mail:' . $email, $grenze]);
+    $st = db()->prepare('SELECT COUNT(*) FROM login_versuche WHERE schluessel = ? AND zeit >= ?');
+    $st->execute([versuch_schluessel($email), $grenze]);
     return (int)$st->fetchColumn() >= 8;
 }
 
 function fehlversuch(string $email): void
 {
     $st = db()->prepare('INSERT INTO login_versuche (schluessel, zeit) VALUES (?, ?)');
-    $st->execute(['ip:' . ($_SERVER['REMOTE_ADDR'] ?? ''), time()]);
-    $st->execute(['mail:' . $email, time()]);
+    $st->execute([versuch_schluessel($email), time()]);
 }
 
 function anmelden(string $email, string $passwort): void
@@ -414,7 +538,6 @@ function anmelden(string $email, string $passwort): void
     if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) {
         db()->prepare('UPDATE benutzer SET pass_hash = ? WHERE id = ?')->execute([password_hash($passwort, PASSWORD_DEFAULT), $u['id']]);
     }
-    db()->prepare('UPDATE benutzer SET letzter_login = ? WHERE id = ?')->execute([jetzt(), $u['id']]);
     session_starten();
     session_regenerate_id(true);
     $_SESSION['benutzer'] = (int)$u['id'];
@@ -452,7 +575,7 @@ function registrieren(string $name, string $email, string $passwort, string $cod
 
     $db->beginTransaction();
     $db->prepare('INSERT INTO benutzer (name, email, pass_hash, rolle, erstellt, letzter_login, ueber) VALUES (?,?,?,?,?,?,?)')
-        ->execute([$name, $email, password_hash($passwort, PASSWORD_DEFAULT), $erstes ? 'admin' : 'schueler', jetzt(), jetzt(), $erstes ? 'start' : ($einladung === 'klasse' ? 'klasse' : 'einladung')]);
+        ->execute([$name, $email, password_hash($passwort, PASSWORD_DEFAULT), $erstes ? 'admin' : 'schueler', jetzt(), null, $erstes ? 'start' : ($einladung === 'klasse' ? 'klasse' : 'einladung')]);
     $id = (int)$db->lastInsertId();
     if ($einladung && $einladung !== 'klasse') {
         $st = $db->prepare('UPDATE einladungen SET benutzt_von = ?, benutzt_am = ? WHERE id = ? AND benutzt_von IS NULL');
@@ -565,6 +688,53 @@ function ablegen(string $quelle, string $sha, string $endung, bool $verschieben)
         @unlink($quelle);
     }
     return $name;
+}
+
+/**
+ * Entfernt Metadaten aus Fotos (z. B. GPS-Standort, Kamera, Aufnahmezeit). JPEG: APP1–APP15 und Kommentare
+ * fallen weg, die Drehung vom Handy wird vorher ins Bild übernommen. PNG: nur die nötigen Bildblöcke bleiben.
+ */
+function metadaten_entfernen(string $pfad, string $typ): void
+{
+    $daten = @file_get_contents($pfad);
+    if ($daten === false) return;
+    if ($typ === 'image/jpeg') {
+        $dreh = 1;
+        if (function_exists('exif_read_data')) $dreh = (int)(@exif_read_data($pfad)['Orientation'] ?? 1);
+        if ($dreh > 1 && function_exists('imagecreatefromjpeg') && ($bild = @imagecreatefromjpeg($pfad))) {
+            $bild = match ($dreh) { 3 => imagerotate($bild, 180, 0), 6 => imagerotate($bild, -90, 0), 8 => imagerotate($bild, 90, 0), default => $bild };
+            if ($bild && @imagejpeg($bild, $pfad, 90)) return; // neu gespeichert, ohne jede Metadaten
+            $daten = (string)file_get_contents($pfad);
+        }
+        $neu = jpeg_ohne_metadaten($daten);
+        if ($neu !== null) file_put_contents($pfad, $neu);
+    } elseif ($typ === 'image/png' && str_starts_with($daten, "\x89PNG\r\n\x1a\n")) {
+        $behalten = ['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'sBIT', 'pHYs'];
+        $aus = substr($daten, 0, 8); $i = 8; $n = strlen($daten);
+        while ($i + 12 <= $n) {
+            $len = unpack('N', substr($daten, $i, 4))[1];
+            $chunk = substr($daten, $i, 12 + $len);
+            if (in_array(substr($daten, $i + 4, 4), $behalten, true)) $aus .= $chunk;
+            $i += 12 + $len;
+        }
+        if (str_ends_with($aus, "IEND\xAE\x42\x60\x82")) file_put_contents($pfad, $aus);
+    }
+}
+
+function jpeg_ohne_metadaten(string $d): ?string
+{
+    if (substr($d, 0, 2) !== "\xFF\xD8") return null;
+    $aus = "\xFF\xD8"; $i = 2; $n = strlen($d);
+    while ($i + 4 <= $n) {
+        if ($d[$i] !== "\xFF") return null;
+        $m = ord($d[$i + 1]);
+        if ($m === 0xDA) return $aus . substr($d, $i); // ab Bilddaten unverändert
+        $len = unpack('n', substr($d, $i + 2, 2))[1];
+        $weg = ($m >= 0xE1 && $m <= 0xEF) || $m === 0xFE; // APP1–APP15 (EXIF, XMP, GPS …) und Kommentare
+        if (!$weg) $aus .= substr($d, $i, 2 + $len);
+        $i += 2 + $len;
+    }
+    return null;
 }
 
 function dateityp(string $pfad): ?string

@@ -87,12 +87,52 @@ $ersteZeile = $hatTermine ? 3 : 2;
     <?php endforeach ?>
 </div>
 </div>
-<p class="fussnote mitte">Tippe auf eine Stunde, um eine Klassenarbeit, einen Ausfall oder eine Info einzutragen.</p>
+<p class="fussnote mitte">Tippe auf eine Stunde, um eine Klassenarbeit, einen Ausfall, eine Info oder ein Event einzutragen.</p>
 
-<?php if ($alleTermine): $beitraege = beitraege(array_column(array_filter($alleTermine, fn($t) => $t['art'] === 'event'), 'id')); ?>
+<?php if ($alleTermine): $beitraege = beitraege(array_column(array_filter($alleTermine, fn($t) => $t['art'] === 'event'), 'id'));
+    $tDateien = termin_dateien(array_column(array_filter($alleTermine, fn($t) => $t['art'] === 'klassenarbeit'), 'id')); ?>
 <h2 class="abschnitt">Termine</h2>
 <div class="terminliste">
     <?php foreach ($alleTermine as $t): ?>
+    <?php if ($t['art'] === 'klassenarbeit'):
+        $dl = $tDateien[(int)$t['id']] ?? [];
+        $darf = (int)$t['benutzer_id'] === (int)$ich['id'] || $ich['rolle'] === 'admin'; ?>
+    <section class="arbeit karte" id="termin-<?= (int)$t['id'] ?>">
+        <div class="event-kopf">
+            <span class="termin-datum"><strong><?= date('d.', strtotime($t['datum'])) ?></strong><small><?= ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)date('N', strtotime($t['datum']))] ?></small></span>
+            <div class="text"><span class="termin-art arbeit-art">Klassenarbeit</span><strong><?= e(trim($t['fach'] . ($t['fach'] && $t['text'] ? ': ' : '') . $t['text'])) ?></strong><small>von <?= e($t['von_name'] ?? '–') ?></small></div>
+            <?php if ($darf): ?><form method="post" data-frage="Klassenarbeit mit allen Dateien löschen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="termin_loeschen"><input type="hidden" name="id" value="<?= (int)$t['id'] ?>"><button class="knopf pille rund" aria-label="Löschen">✕</button></form><?php endif ?>
+        </div>
+        <h3 class="arbeit-titel">Was kommt dran?</h3>
+        <?php if (trim($t['themen']) !== ''): ?><div class="themen"><?= nl2br(e($t['themen'])) ?></div>
+        <?php else: ?><p class="hinweis klein">Noch nichts eingetragen. Weißt du es? Trag es unten ein.</p><?php endif ?>
+        <?php if ($dl): ?>
+        <div class="dateien arbeit-dateien">
+            <?php foreach ($dl as $d): $darfD = (int)$d['benutzer_id'] === (int)$ich['id'] || $ich['rolle'] === 'admin'; ?>
+            <div class="datei-zeile">
+                <a class="datei leer" href="datei.php?id=<?= (int)$d['id'] ?>&amp;art=termin" target="_blank" rel="noopener">
+                    <span class="datei-ico"><?= ui_symbol('leer') ?></span>
+                    <span class="datei-text"><strong><?= e(pathinfo($d['original'], PATHINFO_FILENAME)) ?></strong><small><?= $d['typ'] === 'application/pdf' ? 'PDF' : 'Bild' ?> · von <?= e($d['name'] ?? '–') ?> · öffnen</small></span>
+                </a>
+                <?php if ($darfD): ?><form method="post" data-frage="Datei löschen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="termin_datei_loeschen"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>"><button class="knopf pille rund" aria-label="Datei löschen">✕</button></form><?php endif ?>
+            </div>
+            <?php endforeach ?>
+        </div>
+        <?php endif ?>
+        <details class="arbeit-bearbeiten">
+            <summary><?= ui_symbol('stift') ?> <?= trim($t['themen']) !== '' ? 'Themen ändern' : 'Themen eintragen' ?></summary>
+            <form method="post" class="formular">
+                <?= csrf_feld() ?><input type="hidden" name="aktion" value="themen"><input type="hidden" name="termin" value="<?= (int)$t['id'] ?>">
+                <textarea name="themen" rows="4" maxlength="2000" placeholder="z. B. Blende und Schärfentiefe, AB1 bis AB3, Formel B/G = f/a" aria-label="Was kommt dran?"><?= e($t['themen']) ?></textarea>
+                <button class="knopf haupt">Speichern</button>
+            </form>
+        </details>
+        <form method="post" enctype="multipart/form-data" class="arbeit-upload">
+            <?= csrf_feld() ?><input type="hidden" name="aktion" value="termin_datei"><input type="hidden" name="termin" value="<?= (int)$t['id'] ?>">
+            <label class="knopf pille datei-waehlen"><?= ui_symbol('upload') ?><span>Themenzettel oder Foto hochladen</span><input type="file" name="dateien[]" accept="application/pdf,image/jpeg,image/png" multiple data-autosenden></label>
+        </form>
+    </section>
+    <?php continue; endif ?>
     <?php if ($t['art'] === 'event'):
         $liste = $beitraege[(int)$t['id']] ?? [];
         $meins = ''; foreach ($liste as $x) if ((int)$x['benutzer_id'] === (int)$ich['id']) $meins = $x['text'];
@@ -105,7 +145,7 @@ $ersteZeile = $hatTermine ? 3 : 2;
         </div>
         <?php if ($liste): ?>
         <ul class="mitbring">
-            <?php foreach ($liste as $x): ?><li<?= (int)$x['benutzer_id'] === (int)$ich['id'] ? ' class="ich"' : '' ?>><span class="avatar-mini"><?= e(mb_strtoupper(mb_substr($x['name'], 0, 1))) ?></span><strong><?= e($x['name']) ?></strong><span><?= e($x['text']) ?></span></li><?php endforeach ?>
+            <?php foreach ($liste as $x): ?><li<?= (int)$x['benutzer_id'] === (int)$ich['id'] ? ' class="ich"' : '' ?>><span class="avatar-mini"><?= e(mb_strtoupper(mb_substr($x['name'], 0, 1))) ?></span><strong><?= e($x['name']) ?></strong><span><?= e($x['text']) ?></span><?php if ($ich['rolle'] === 'admin' && (int)$x['benutzer_id'] !== (int)$ich['id']): ?><form method="post" class="mitbring-weg" data-frage="Eintrag von <?= e($x['name']) ?> entfernen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="beitrag_loeschen"><input type="hidden" name="id" value="<?= (int)$x['id'] ?>"><button class="knopf pille rund klein" aria-label="Eintrag entfernen">✕</button></form><?php endif ?></li><?php endforeach ?>
         </ul>
         <?php else: ?><p class="hinweis klein">Noch hat sich niemand eingetragen.</p><?php endif ?>
         <form method="post" class="mitbring-form">
@@ -137,7 +177,7 @@ $ersteZeile = $hatTermine ? 3 : 2;
 <?php endif ?>
 
 <dialog class="sheet" id="terminDialog">
-    <form method="post" class="formular">
+    <form method="post" class="formular" enctype="multipart/form-data">
         <?= csrf_feld() ?><input type="hidden" name="aktion" value="termin"><input type="hidden" name="datum"><input type="hidden" name="fach">
         <div class="sheet-kopf"><div><strong data-titel>Termin</strong><small class="sheet-info" data-info></small></div><button type="button" class="knopf pille rund" data-schliessen aria-label="Schließen">✕</button></div>
         <div class="artwahl">
@@ -146,6 +186,10 @@ $ersteZeile = $hatTermine ? 3 : 2;
             <?php endforeach ?>
         </div>
         <input name="text" maxlength="200" placeholder="Notiz, z. B. Thema, Raum oder „Filmtag mit Frühstück“" aria-label="Notiz">
+        <div class="arbeit-felder">
+            <textarea name="themen" rows="3" maxlength="2000" placeholder="Was kommt dran? (geht auch später)" aria-label="Was kommt dran?"></textarea>
+            <label class="knopf pille datei-waehlen"><?= ui_symbol('upload') ?><span data-dateiname>Themenzettel anhängen (PDF/Foto)</span><input type="file" name="dateien[]" accept="application/pdf,image/jpeg,image/png" multiple></label>
+        </div>
         <p class="hinweis klein event-tipp">Bei „Event“ kann sich jeder mit einer Mitbringliste eintragen.</p>
         <button class="knopf haupt gross">Eintragen</button>
     </form>

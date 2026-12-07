@@ -53,6 +53,7 @@ function ki_vorschlag(int $uploadId): ?array
     $anfrage = [
         'model' => OPENAI_MODEL,
         'reasoning' => ['effort' => 'low'],
+        'store' => false, // OpenAI soll den Inhalt nicht aufbewahren
         'input' => [['role' => 'user', 'content' => [['type' => 'input_text', 'text' => $anweisung], $teil]]],
         'text' => ['format' => ['type' => 'json_schema', 'name' => 'vorschlag', 'strict' => true, 'schema' => $schema]],
     ];
