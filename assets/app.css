@@ -108,7 +108,7 @@ body.mit-nav { padding-bottom: calc(var(--tabs) + 24px + env(safe-area-inset-bot
 .fachkachel::before { content: ""; position: absolute; right: -26px; top: -26px; width: 90px; height: 90px; border-radius: 50%; background: var(--fh); }
 .fachkachel:active { transform: scale(.97); }
 @media (hover: hover) { .fachkachel:hover { transform: translateY(-2px); box-shadow: var(--schatten-hoch); } }
-.fachkachel strong { font-size: 1rem; line-height: 1.25; margin-top: 2px; }
+.fachkachel strong { font-size: 1rem; line-height: 1.25; margin-top: 2px; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; max-width: 100%; }
 .fachkachel small { color: var(--leise); font-size: .82rem; margin-top: auto; padding-top: 4px; }
 .fach-ico {
   position: relative; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none;
@@ -396,3 +396,5 @@ pre { font-family: ui-monospace, Menlo, monospace; }
 @keyframes drehen { to { transform: rotate(360deg); } }
 @keyframes bing { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .bing, .kachel.laedt { animation: none; } }
+
+.lf-name { font-size: .8rem; line-height: 1.25; margin: 1px 0 3px; color: color-mix(in srgb, var(--text) 75%, var(--f)) !important; }

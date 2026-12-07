@@ -16,6 +16,8 @@ if ($start && preg_match('/^\d{4}-\d{2}-\d{2}$/', $gewuenscht)) {
 $jetztZeit = date('H:i');
 $termineTag = [];
 foreach ($alleTermine as $t) $termineTag[$t['datum']][] = $t;
+$namen = [];
+foreach (faecher() as $f) $namen[fach_schluessel($f['kuerzel'])] = $f['name'];
 $faecherPlan = array_values(array_unique(array_column($stunden, 'fach')));
 $zukunft = array_values(array_filter($wochen, fn($w) => $w['bis'] >= $heute));
 $terminKarte = function (array $t) use ($ich): string {
@@ -66,6 +68,7 @@ $terminKarte = function (array $t) use ($ich): string {
                     <span class="fach-ico"><?= fach_symbol($s['fach']) ?></span>
                     <span class="text">
                         <strong><?= e($s['fach']) ?></strong>
+                        <?php if (str_starts_with($k, 'LF') && isset($namen[$k])): ?><small class="lf-name"><?= e($namen[$k]) ?></small><?php endif ?>
                         <span class="angaben"><span><?= ui_symbol('person', 'ico mini') ?><?= e($s['lehrer']) ?></span><?php if ($s['raum']): ?><span><?= ui_symbol('ort', 'ico mini') ?><?= e($s['raum']) ?></span><?php endif ?></span>
                     </span>
                     <?php if ($faellt): ?><span class="jetzt-marke grau">fällt aus</span>

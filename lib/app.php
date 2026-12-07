@@ -171,6 +171,14 @@ function migrieren(PDO $db): void
         PRAGMA user_version = 3;
         SQL);
     }
+    if ($v < 4) {
+        // v4: offizielle Lernfeld-Namen (Rahmenlehrplan), nur wo noch der Platzhalter steht
+        $st = $db->prepare("UPDATE faecher SET name = ? WHERE kuerzel = ? AND name = ?");
+        foreach (['1' => 'Beruf und Betrieb präsentieren', '2' => 'Bild- und Tonaufnahmegeräte einrichten', '3' => 'Bild- und Tonaufnahmen durchführen', '4' => 'Bild- und Tonmaterial auswählen, bearbeiten und bereitstellen'] as $n => $name) {
+            $st->execute([$name, 'LF' . $n, 'Lernfeld ' . $n]);
+        }
+        $db->exec('PRAGMA user_version = 4');
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -218,10 +226,10 @@ function termin_loeschen(array $ich, int $id): void
 function grunddaten(PDO $db): void
 {
     $faecher = [
-        ['LF1', 'Lernfeld 1', 'Beruf und Betrieb präsentieren: Duales Rundfunksystem, Medienstaatsvertrag, GLN-Präsentation', 10],
-        ['LF2', 'Lernfeld 2', 'Bild- und Tonaufnahmen einrichten: Kameratechnik, Optik, Akustik, Equalizer, Mischer', 20],
-        ['LF3', 'Lernfeld 3', 'Genre und Formate, TV-Programmanalyse, Bildgestaltung', 30],
-        ['LF4', 'Lernfeld 4', '', 40],
+        ['LF1', 'Beruf und Betrieb präsentieren', 'Beruf und Betrieb präsentieren: Duales Rundfunksystem, Medienstaatsvertrag, GLN-Präsentation', 10],
+        ['LF2', 'Bild- und Tonaufnahmegeräte einrichten', 'Bild- und Tonaufnahmen einrichten: Kameratechnik, Optik, Akustik, Equalizer, Mischer', 20],
+        ['LF3', 'Bild- und Tonaufnahmen durchführen', 'Genre und Formate, TV-Programmanalyse, Bildgestaltung', 30],
+        ['LF4', 'Bild- und Tonmaterial auswählen, bearbeiten und bereitstellen', '', 40],
         ['DE', 'Deutsch', 'Präsentation, DIN 5008', 50],
         ['WISO', 'Wirtschafts- und Sozialkunde', '', 60],
     ];
