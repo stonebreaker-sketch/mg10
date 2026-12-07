@@ -14,16 +14,40 @@ case 'einladungen':
     $basis = (empty($_SERVER['HTTPS']) ? 'http' : 'https') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . app_pfad();
     $frei = array_filter($daten['einladungen'], fn($c) => !$c['benutzt_von']);
     $benutzt = array_filter($daten['einladungen'], fn($c) => $c['benutzt_von']); ?>
-    <form method="post" class="karte formular">
+    <?php $kc = $daten['klassencode']; $groesse = klassengroesse(); ?>
+    <section class="karte klassencode">
+        <strong>Klassencode für alle</strong>
+        <?php if ($kc !== ''):
+            $link = $basis . '?s=registrieren&code=' . rawurlencode(klassencode_anzeige($kc));
+            $text = 'Hi! Hier ist unsere MG10-App mit allen Arbeitsblättern und dem Stundenplan: ' . $link . ' – Klassencode ' . klassencode_anzeige($kc) . '. Bitte mit deinem echten Namen registrieren und nicht weitergeben.'; ?>
+        <div class="code-gross"><?= e(klassencode_anzeige($kc)) ?></div>
+        <p class="hinweis klein">Alle melden sich mit diesem Code und ihrem eigenen Namen an. Unter „Konten“ siehst du, wer sich angemeldet hat. Sind es mehr als <?= $groesse ?>, löschst du das Konto, das nicht dazugehört, und erzeugst einen neuen Code.</p>
+        <div class="knoepfe">
+            <a class="knopf pille whatsapp" href="https://wa.me/?text=<?= rawurlencode($text) ?>" target="_blank" rel="noopener">In WhatsApp teilen</a>
+            <button type="button" class="knopf pille" data-kopieren="<?= e($text) ?>">Text kopieren</button>
+        </div>
+        <div class="zaehlwerk<?= $daten['konten'] > $groesse ? ' zu-viel' : '' ?>"><strong><?= (int)$daten['konten'] ?> von <?= $groesse ?></strong> Konten<?= $daten['konten'] > $groesse ? ' · ' . ($daten['konten'] - $groesse) . ' zu viel, <a href="./?s=admin&amp;b=benutzer">prüfen</a>' : '' ?></div>
+        <div class="reihe">
+            <form method="post" data-frage="Neuen Klassencode erzeugen? Der alte gilt dann nicht mehr."><?= csrf_feld() ?><input type="hidden" name="aktion" value="klassencode"><button class="knopf klein">Neuen Code erzeugen</button></form>
+            <form method="post" data-frage="Klassencode ausschalten? Dann kann sich niemand mehr damit anmelden."><?= csrf_feld() ?><input type="hidden" name="aktion" value="klassencode_aus"><button class="knopf klein gefahr">Ausschalten</button></form>
+        </div>
+        <?php else: ?>
+        <p class="hinweis klein">Ein Code für die ganze Klasse. Jeder meldet sich damit und mit seinem eigenen Namen an.</p>
+        <form method="post"><?= csrf_feld() ?><input type="hidden" name="aktion" value="klassencode"><button class="knopf haupt">Klassencode erzeugen</button></form>
+        <?php endif ?>
+    </section>
+
+    <details class="karte eintragen">
+    <summary><?= ui_symbol('plus') ?> Einzelne Codes (optional)</summary>
+    <form method="post" class="formular">
         <?= csrf_feld() ?><input type="hidden" name="aktion" value="einladungen_mehrere">
-        <strong>Mitschüler einladen</strong>
         <label>Namen, einer pro Zeile<textarea name="namen" rows="5" placeholder="Leon&#10;Anna&#10;…" required></textarea></label>
         <button class="knopf haupt">Codes erstellen</button>
         <p class="hinweis klein">Jeder bekommt einen eigenen Code, der einmal gilt. Namen, die schon einen Code oder ein Konto haben, werden übersprungen.</p>
     </form>
 
     <?php if ($frei): ?>
-    <h2 class="abschnitt">Noch nicht angemeldet (<?= count($frei) ?>)</h2>
+    <h3 class="unterabschnitt">Noch nicht angemeldet (<?= count($frei) ?>)</h3>
     <ul class="liste einladungen">
         <?php foreach ($frei as $c):
             $link = $basis . '?s=registrieren&code=' . rawurlencode($c['code']);
@@ -40,19 +64,25 @@ case 'einladungen':
     </ul>
     <?php endif ?>
 
+    </details>
+
     <?php if ($benutzt): ?>
-    <h2 class="abschnitt">Schon angemeldet (<?= count($benutzt) ?>)</h2>
+    <h2 class="abschnitt">Mit Einzelcode angemeldet (<?= count($benutzt) ?>)</h2>
     <ul class="liste">
         <?php foreach ($benutzt as $c): ?>
         <li class="zeile-einfach"><span class="text"><strong><?= e($c['benutzt_name']) ?></strong><small class="code"><?= e($c['code']) ?></small></span><span class="status freigegeben">angemeldet</span></li>
         <?php endforeach ?>
     </ul>
     <?php endif ?>
-<?php break; case 'benutzer': ?>
-    <ul class="liste">
+<?php break; case 'benutzer': $groesse = klassengroesse(); $anzahl = count($daten['benutzer']); ?>
+    <div class="karte zaehlwerk-karte<?= $anzahl > $groesse ? ' zu-viel' : '' ?>">
+        <div><strong><?= $anzahl ?> von <?= $groesse ?></strong> Konten<?php if ($anzahl > $groesse): ?><br><small><?= $anzahl - $groesse ?> zu viel. Die neuesten stehen unten.</small><?php endif ?></div>
+        <form method="post" class="reihe"><?= csrf_feld() ?><input type="hidden" name="aktion" value="klassengroesse"><label class="schmal">Klassengröße<input type="number" name="anzahl" min="1" max="60" value="<?= $groesse ?>"></label><button class="knopf klein">OK</button></form>
+    </div>
+    <ul class="liste konten">
         <?php foreach ($daten['benutzer'] as $b): ?>
         <li class="zeile-einfach">
-            <span class="text"><strong><?= e($b['name']) ?></strong><small><?= e($b['email']) ?> · <?= (int)$b['uploads'] ?> Uploads · zuletzt <?= $b['letzter_login'] ? date('d.m.Y', strtotime($b['letzter_login'])) : '–' ?></small></span>
+            <span class="text"><strong><?= e($b['name']) ?></strong><small><?= e($b['email']) ?> · <?= (int)$b['uploads'] ?> Uploads</small><small>Seit <?= date('d.m.Y, H:i', strtotime($b['erstellt'])) ?> Uhr<?= ['klasse' => ' · Klassencode', 'einladung' => ' · Einzelcode', 'start' => ' · Start-Code'][$b['ueber'] ?? ''] ?? '' ?></small><small>zuletzt da <?= $b['letzter_login'] ? date('d.m.Y', strtotime($b['letzter_login'])) : '–' ?></small></span>
             <?php if ((int)$b['id'] !== (int)$ich['id']): ?>
             <form method="post" class="inline"><?= csrf_feld() ?><input type="hidden" name="aktion" value="rolle"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
                 <select name="rolle" data-auto><option value="schueler">Mitschüler</option><option value="admin" <?= $b['rolle'] === 'admin' ? 'selected' : '' ?>>Admin</option></select>

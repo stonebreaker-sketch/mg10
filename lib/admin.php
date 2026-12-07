@@ -7,9 +7,9 @@ function admin_daten(string $bereich): array
     $db = db();
     switch ($bereich) {
         case 'einladungen':
-            return ['einladungen' => $db->query('SELECT e.*, b.name AS benutzt_name FROM einladungen e LEFT JOIN benutzer b ON b.id = e.benutzt_von ORDER BY e.id DESC')->fetchAll()];
+            return ['klassencode' => (string)einstellung('klassencode'), 'konten' => (int)$db->query('SELECT COUNT(*) FROM benutzer')->fetchColumn(), 'einladungen' => $db->query('SELECT e.*, b.name AS benutzt_name FROM einladungen e LEFT JOIN benutzer b ON b.id = e.benutzt_von ORDER BY e.id DESC')->fetchAll()];
         case 'benutzer':
-            return ['benutzer' => $db->query('SELECT b.*, (SELECT COUNT(*) FROM uploads u WHERE u.benutzer_id = b.id) AS uploads FROM benutzer b ORDER BY b.name')->fetchAll()];
+            return ['benutzer' => $db->query('SELECT b.*, (SELECT COUNT(*) FROM uploads u WHERE u.benutzer_id = b.id) AS uploads FROM benutzer b ORDER BY b.erstellt, b.id')->fetchAll()];
         case 'faecher':
             return ['faecher' => faecher()];
         case 'blatt':
@@ -134,6 +134,22 @@ function admin_aktion(string $aktion, array $ich): string
             }
             meldung($neu ? $neu . ' Einladungen erstellt. Schick jedem seinen Link.' : 'Für alle Namen gibt es schon einen Code oder ein Konto.');
             return './?s=admin&b=einladungen';
+
+        case 'klassencode':
+            $code = 'MG10' . substr(code_erzeugen(), 0, 6);
+            einstellung('klassencode', $code);
+            meldung('Neuer Klassencode: ' . klassencode_anzeige($code) . '. Der alte gilt nicht mehr.');
+            return './?s=admin&b=einladungen';
+
+        case 'klassencode_aus':
+            einstellung('klassencode', '');
+            meldung('Klassencode ausgeschaltet. Schon angemeldete Konten bleiben.');
+            return './?s=admin&b=einladungen';
+
+        case 'klassengroesse':
+            einstellung('klassengroesse', (string)max(1, min(60, (int)($_POST['anzahl'] ?? 10))));
+            meldung('Klassengröße gespeichert.');
+            return $_SERVER['HTTP_REFERER'] ?? './?s=admin&b=benutzer';
 
         case 'einladung_loeschen':
             $db->prepare('DELETE FROM einladungen WHERE id = ? AND benutzt_von IS NULL')->execute([$id]);

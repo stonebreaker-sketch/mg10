@@ -474,3 +474,19 @@ textarea { resize: vertical; line-height: 1.4; }
 .themawahl button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--leise); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .themawahl button .ico { width: 22px; height: 22px; }
 .themawahl button[aria-pressed="true"] { background: var(--karte); color: var(--akzent); box-shadow: var(--schatten); }
+.klassencode { display: flex; flex-direction: column; gap: 10px; }
+.code-gross { font-family: ui-monospace, Menlo, monospace; font-size: 1.9rem; font-weight: 800; letter-spacing: .1em; color: var(--akzent); background: var(--akzent-hell); border-radius: 16px; padding: 14px; text-align: center; }
+.klassencode .hinweis { margin: 0; }
+.klassencode .knoepfe { margin-left: 0; }
+.zaehlwerk { padding: 10px 12px; border-radius: 14px; background: var(--gruen-hell); color: var(--gruen); font-size: .92rem; }
+.zaehlwerk.zu-viel, .zaehlwerk-karte.zu-viel { background: var(--rot-hell); color: var(--rot); }
+.zaehlwerk a { color: inherit; font-weight: 700; }
+.zaehlwerk-karte { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.zaehlwerk-karte form { flex-wrap: nowrap; }
+.zaehlwerk-karte label.schmal { width: 110px; }
+.unterabschnitt { font-size: .95rem; margin: 18px 0 8px; }
+.eintragen .liste { box-shadow: none; padding: 0; }
+.zaehlwerk-karte label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 600; color: var(--leise); }
+.konten li { flex-wrap: wrap; row-gap: 8px; }
+.konten li .text { flex: 1 1 100%; }
+.konten li form.inline { margin-left: auto; }

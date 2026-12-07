@@ -179,6 +179,11 @@ function migrieren(PDO $db): void
         }
         $db->exec('PRAGMA user_version = 4');
     }
+    if ($v < 5) {
+        // v5: gemeinsamer Klassencode; merken, wie sich jemand angemeldet hat
+        $db->exec("ALTER TABLE benutzer ADD COLUMN ueber TEXT NOT NULL DEFAULT ''");
+        $db->exec('PRAGMA user_version = 5');
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -381,10 +386,15 @@ function registrieren(string $name, string $email, string $passwort, string $cod
         if (EINLADUNGSCODE === '') throw new RuntimeException('Es ist noch kein Start-Code eingerichtet (Secret EINLADUNGSCODE).');
         if (!hash_equals(code_normal(EINLADUNGSCODE), code_normal($code))) { fehlversuch($email); throw new RuntimeException('Einladungscode stimmt nicht.'); }
     } else {
-        $st = $db->prepare('SELECT id FROM einladungen WHERE code = ? AND benutzt_von IS NULL');
-        $st->execute([code_normal($code)]);
-        $einladung = $st->fetchColumn();
-        if (!$einladung) { fehlversuch($email); throw new RuntimeException('Einladungscode ungültig oder schon benutzt.'); }
+        $klasse = (string)einstellung('klassencode');
+        if ($klasse !== '' && hash_equals($klasse, code_normal($code))) {
+            $einladung = 'klasse';
+        } else {
+            $st = $db->prepare('SELECT id FROM einladungen WHERE code = ? AND benutzt_von IS NULL');
+            $st->execute([code_normal($code)]);
+            $einladung = $st->fetchColumn();
+            if (!$einladung) { fehlversuch($email); throw new RuntimeException('Einladungscode ungültig oder schon benutzt.'); }
+        }
     }
     if ($name === '') throw new RuntimeException('Bitte deinen Namen eingeben.');
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Bitte eine gültige E-Mail-Adresse eingeben.');
@@ -394,10 +404,10 @@ function registrieren(string $name, string $email, string $passwort, string $cod
     if ($st->fetchColumn()) throw new RuntimeException('Für diese E-Mail gibt es schon ein Konto.');
 
     $db->beginTransaction();
-    $db->prepare('INSERT INTO benutzer (name, email, pass_hash, rolle, erstellt, letzter_login) VALUES (?,?,?,?,?,?)')
-        ->execute([$name, $email, password_hash($passwort, PASSWORD_DEFAULT), $erstes ? 'admin' : 'schueler', jetzt(), jetzt()]);
+    $db->prepare('INSERT INTO benutzer (name, email, pass_hash, rolle, erstellt, letzter_login, ueber) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$name, $email, password_hash($passwort, PASSWORD_DEFAULT), $erstes ? 'admin' : 'schueler', jetzt(), jetzt(), $erstes ? 'start' : ($einladung === 'klasse' ? 'klasse' : 'einladung')]);
     $id = (int)$db->lastInsertId();
-    if ($einladung) {
+    if ($einladung && $einladung !== 'klasse') {
         $st = $db->prepare('UPDATE einladungen SET benutzt_von = ?, benutzt_am = ? WHERE id = ? AND benutzt_von IS NULL');
         $st->execute([$id, jetzt(), $einladung]);
         if ($st->rowCount() !== 1) { $db->rollBack(); throw new RuntimeException('Der Code wurde gerade benutzt.'); }
@@ -407,6 +417,9 @@ function registrieren(string $name, string $email, string $passwort, string $cod
     session_regenerate_id(true);
     $_SESSION['benutzer'] = $id;
 }
+
+function klassencode_anzeige(string $c): string { return $c === '' ? '' : substr($c, 0, 4) . '-' . substr($c, 4); }
+function klassengroesse(): int { return max(1, (int)(einstellung('klassengroesse') ?? 10)); }
 
 function code_normal(string $code): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code)); }
 
