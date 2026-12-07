@@ -1,7 +1,6 @@
 <section class="fachkopf" style="<?= fach_stil($fach['kuerzel']) ?>">
     <span class="fach-ico gross"><?= fach_symbol($fach['kuerzel']) ?></span>
     <div>
-        <span class="fach-kuerzel"><?= e($fach['kuerzel']) ?></span>
         <?php if ($fach['beschreibung']): ?><p><?= e($fach['beschreibung']) ?></p><?php endif ?>
         <?php $zuletzt = $blaetter ? max(array_map(fn($b) => ($b['geaendert'] ?? '') ?: $b['erstellt'], $blaetter)) : null; ?>
         <small><?= count($blaetter) ?> <?= count($blaetter) === 1 ? 'Blatt' : 'Blätter' ?><?= $zuletzt ? ' · aktualisiert ' . e(wann($zuletzt)) : '' ?></small>

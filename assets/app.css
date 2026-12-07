@@ -546,3 +546,53 @@ textarea { resize: vertical; line-height: 1.4; }
 .fachzeile-gross small { font-size: .8rem; color: var(--leise); }
 .fachzeile-gross .pfeil { color: var(--fl, var(--f)); }
 .raster-huelle[data-stufe="1"] .zelle.faellt .marke-mini { display: none; }
+
+/* Schlanker: weniger Flächen, mehr Luft */
+.kopf h1 { font-size: 1.45rem; }
+.abschnitt { font-size: .95rem; margin: 28px 4px 10px; color: var(--leise); }
+.inhalt { padding-top: 8px; }
+.fachliste { gap: 8px; margin-top: 16px; }
+.fachzeile-gross { background: var(--karte); border-left: 0; padding: 12px 14px; gap: 14px; box-shadow: var(--schatten); }
+.fachzeile-gross .fach-ico { width: 46px; height: 46px; border-radius: 15px; }
+.fachzeile-gross .fach-ico .symbol { width: 24px; height: 24px; }
+.fachzeile-gross .fach-kuerzel { background: none; color: var(--fl, var(--f)); padding: 0; font-size: .72rem; letter-spacing: .06em; }
+.fachzeile-gross strong { font-size: .98rem; font-weight: 700; }
+.fachzeile-gross .pfeil { color: var(--linie); }
+.fachkopf { background: none; padding: 4px 4px 8px; margin: 4px 0 12px; gap: 14px; }
+.fachkopf p { margin: 0 0 2px; font-weight: 500; font-size: .92rem; color: var(--text); }
+.fachkopf .fach-ico.gross { width: 52px; height: 52px; border-radius: 17px; }
+.fachkopf .fach-ico.gross .symbol { width: 27px; height: 27px; }
+.blatt { padding: 14px 12px; }
+.blatt .text strong { font-size: .98rem; }
+.knoepfe { margin-left: 0; }
+.knopf.pille { min-height: 34px; font-size: .85rem; }
+.zelle { background: color-mix(in srgb, var(--fh) 75%, var(--karte)); }
+.raster-kopf[data-termin], .zelle[data-termin] { cursor: pointer; }
+.zelle[data-termin]:active, .raster-kopf[data-termin]:active { transform: scale(.97); }
+.zoomleiste { margin: 4px 4px 12px; }
+.woche-titel { display: flex; flex-direction: column; }
+.woche-titel strong { font-size: 1.15rem; font-weight: 800; }
+.woche-titel small { color: var(--leise); font-size: .8rem; font-weight: 600; }
+.terminliste .termin { padding: 8px 12px; margin-bottom: 8px; }
+.terminliste .termin small { display: none; }
+.wochen-klapp { margin-top: 22px; }
+.wochen-klapp summary { cursor: pointer; color: var(--leise); font-weight: 700; font-size: .95rem; padding: 6px 4px 10px; list-style: none; }
+.wochen-klapp summary::-webkit-details-marker { display: none; }
+.wochen-klapp summary::after { content: " ›"; }
+.wochen-klapp[open] summary::after { content: " ⌄"; }
+.upload-oben { font-size: .8rem; }
+
+/* Kleines Fenster (unten auf dem Handy) */
+.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 480px; border-radius: 24px 24px 0 0; background: var(--karte); color: var(--text); box-shadow: var(--schatten-hoch); }
+@media (min-width: 600px) { .sheet { margin: auto; border-radius: 24px; } }
+.sheet::backdrop { background: rgba(20,20,30,.35); }
+.sheet form { padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+.sheet[open] { animation: hoch .22s ease; }
+.sheet-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sheet-kopf strong { font-size: 1.05rem; }
+.artwahl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.artwahl label { position: relative; display: flex !important; align-items: center; justify-content: center; padding: 12px 8px; border-radius: 14px; background: var(--bg); color: var(--text) !important; font-size: .92rem !important; font-weight: 700; cursor: pointer; }
+.artwahl input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.artwahl label:has(input:checked) { background: var(--th); color: var(--t) !important; box-shadow: inset 0 0 0 2px var(--t); }
+[data-thema="dunkel"] .artwahl label { --th: color-mix(in srgb, var(--t) 28%, #1f2029); }
+@keyframes hoch { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }

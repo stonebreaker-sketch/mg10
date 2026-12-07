@@ -1,6 +1,5 @@
 <?php /** @var array $b */ ?>
 <li class="blatt" id="b<?= (int)$b['id'] ?>"<?= !empty($b['fach_kuerzel']) ? ' style="' . fach_stil($b['fach_kuerzel']) . '"' : '' ?>>
-    <span class="blatt-ico"><?= ui_symbol($b['datei_loesung'] ? 'loesung' : 'leer') ?></span>
     <div class="text">
         <strong><?= e($b['titel']) ?></strong>
         <?php if (!empty($zeigeFach)): ?><small><?= e($b['fach']) ?></small><?php endif ?>

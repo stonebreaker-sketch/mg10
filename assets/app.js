@@ -138,4 +138,21 @@
     huelle.addEventListener('touchend', () => { start = 0; });
     setzen(stufe, false);
   }
+  // Termin per Tipp auf Stunde oder Tag
+  const dlg = document.getElementById('terminDialog');
+  if (dlg && dlg.showModal) {
+    const oeffnen = (el) => {
+      dlg.querySelector('[name="datum"]').value = el.dataset.datum;
+      dlg.querySelector('[name="fach"]').value = el.dataset.fach;
+      dlg.querySelector('[data-titel]').textContent = el.dataset.titel;
+      dlg.querySelector('[name="text"]').value = '';
+      dlg.showModal();
+    };
+    document.querySelectorAll('[data-termin]').forEach((el) => {
+      el.addEventListener('click', () => oeffnen(el));
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); oeffnen(el); } });
+    });
+    dlg.querySelector('[data-schliessen]').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
 })();
