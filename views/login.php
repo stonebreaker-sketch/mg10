@@ -1,5 +1,6 @@
 <div class="login">
-    <div class="logo3d" aria-hidden="true"><div class="logo3d-karte"><img src="assets/icons/logo.jpg?v=2" alt="" width="600" height="600"><span class="glanz"></span></div><div class="logo3d-schatten"></div></div>
+    <div class="buehne" aria-hidden="true"><span class="strahlen"></span><span class="nebel n1"></span><span class="nebel n2"></span><span class="nebel n3"></span><span class="funken"></span></div>
+    <div class="logo-mystisch" aria-hidden="true"><span class="aura"></span><img src="assets/icons/logo.jpg?v=2" alt="" width="600" height="600"><span class="lichtschweif"></span></div>
     <h1 class="login-titel"><?= $modus === 'registrieren' ? 'Willkommen in der Klasse!' : 'Schön, dass du da bist!' ?></h1>
     <p class="untertitel">Unterlagen der Klasse MG10, nur für Mitschüler.</p>
     <?php if ($fehler): ?><div class="meldung fehler" role="alert"><?= e($fehler) ?></div><?php endif ?>

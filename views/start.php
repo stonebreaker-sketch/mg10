@@ -1,3 +1,7 @@
+<section class="start-buehne" aria-hidden="true">
+    <span class="strahlen"></span><span class="nebel n1"></span><span class="nebel n2"></span><span class="funken"></span>
+    <div class="logo-mystisch klein"><span class="aura"></span><img src="assets/icons/logo.jpg?v=2" alt="" width="600" height="600"><span class="lichtschweif"></span></div>
+</section>
 <form class="suche" method="get" action="./" role="search">
     <?= ui_symbol('suche') ?>
     <input type="search" name="q" value="<?= e($suche) ?>" placeholder="Blatt oder Thema suchen" aria-label="Suchen">
