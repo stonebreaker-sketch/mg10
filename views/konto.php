@@ -25,7 +25,7 @@
 
 <form method="post">
     <?= csrf_feld() ?>
-    <input type="hidden" name="aktion" value="abmelden">
+    <input type="hidden" name="aktion" value="abmelden" data-cache-leeren>
     <button class="knopf breit gefahr"><?= ui_symbol('abmelden') ?> Abmelden</button>
 </form>
 <p class="fussnote">Auf dem iPhone: Teilen → „Zum Home-Bildschirm“, dann startet MG10 wie eine App.</p>

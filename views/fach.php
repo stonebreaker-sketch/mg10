@@ -17,6 +17,7 @@
         <?php if ($mitLeer): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=leer" download>nur leere (<?= $mitLeer ?>)</a><?php endif ?>
         <?php if ($mitLoesung): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=loesung" download>nur Lösungen (<?= $mitLoesung ?>)</a><?php endif ?>
     </div>
+    <button type="button" class="knopf breit-voll offline-knopf" data-offline-fach hidden><?= ui_symbol('offline') ?><span>Lernfeld offline speichern</span></button>
 </div>
 <ul class="liste blattliste" style="<?= fach_stil($fach['kuerzel']) ?>">
     <?php foreach ($blaetter as $b): ?><?php $zeigeFach = false; require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>

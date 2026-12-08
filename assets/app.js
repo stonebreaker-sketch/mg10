@@ -170,3 +170,82 @@
     i.addEventListener('change', () => { s.textContent = i.files.length === 1 ? i.files[0].name : i.files.length > 1 ? i.files.length + ' Dateien gewählt' : t; });
   });
 })();
+
+// Offline: Hinweis, Senden sperren, Seiten und Lernfelder vorab speichern, beim Abmelden alles löschen
+(() => {
+  const body = document.body;
+  const angemeldet = body.classList.contains('mit-nav');
+  let leiste = null;
+  const zeigen = () => {
+    const off = !navigator.onLine;
+    body.classList.toggle('ist-offline', off);
+    if (off && !leiste) {
+      leiste = document.createElement('div');
+      leiste.className = 'offline-leiste'; leiste.setAttribute('role', 'status');
+      leiste.innerHTML = '<span class="offline-punkt"></span><span><strong>Offline</strong> Du siehst gespeicherte Inhalte. Hochladen und Eintragen gehen wieder, sobald du Netz hast.</span>';
+      body.prepend(leiste);
+    } else if (!off && leiste) { leiste.remove(); leiste = null; }
+  };
+  addEventListener('online', zeigen); addEventListener('offline', zeigen); zeigen();
+
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f.matches('form[data-cache-leeren], form:has([data-cache-leeren])')) {
+      try { navigator.serviceWorker?.controller?.postMessage({ art: 'leeren' }); } catch (_) {}
+      if (window.caches) { caches.delete('mg10-seiten'); caches.delete('mg10-dateien'); }
+      try { localStorage.removeItem('mg10-vorab'); localStorage.removeItem('mg10-faecher'); } catch (_) {}
+    }
+    if (!navigator.onLine && (f.method || '').toLowerCase() === 'post') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      zeigen(); leiste?.classList.remove('wackeln'); void leiste?.offsetWidth; leiste?.classList.add('wackeln');
+    }
+  }, true);
+
+  if (!angemeldet || !('serviceWorker' in navigator)) return;
+
+  // Hauptseiten und alle Lernfelder im Hintergrund speichern (höchstens alle 30 Minuten)
+  const faecher = [...document.querySelectorAll('a.fachzeile-gross')].map((a) => a.href);
+  try { if (faecher.length) localStorage.setItem('mg10-faecher', JSON.stringify(faecher)); } catch (_) {}
+  const vorab = () => {
+    if (!navigator.onLine) return;
+    let zuletzt = 0; try { zuletzt = +localStorage.getItem('mg10-vorab') || 0; } catch (_) {}
+    if (Date.now() - zuletzt < 30 * 60 * 1000 && !faecher.length) return;
+    let liste = []; try { liste = JSON.parse(localStorage.getItem('mg10-faecher') || '[]'); } catch (_) {}
+    const urls = [...new Set([new URL('./', location.href).href, new URL('./?s=stundenplan', location.href).href, ...liste])].filter((u) => u.split('#')[0] !== location.href.split('#')[0]);
+    navigator.serviceWorker.ready.then((r) => { r.active?.postMessage({ art: 'seiten', urls }); try { localStorage.setItem('mg10-vorab', String(Date.now())); } catch (_) {} });
+  };
+  setTimeout(vorab, 1500);
+
+  // „Lernfeld offline speichern“
+  const knopf = document.querySelector('[data-offline-fach]');
+  if (!knopf || !window.caches) return;
+  const links = [...new Set([...document.querySelectorAll('a.datei[href*="datei.php"]')].map((a) => a.href))];
+  const text = knopf.querySelector('span');
+  if (!links.length) return;
+  knopf.hidden = false;
+  const pruefen = async () => {
+    const c = await caches.open('mg10-dateien');
+    const da = (await Promise.all(links.map((u) => c.match(u)))).filter(Boolean).length;
+    knopf.classList.toggle('fertig', da === links.length);
+    text.textContent = da === links.length ? `Offline verfügbar · ${links.length} Dateien` : da ? `Offline speichern · ${da} von ${links.length} da` : `Offline speichern · ${links.length} Dateien`;
+    return da;
+  };
+  pruefen();
+  knopf.addEventListener('click', async () => {
+    if (knopf.classList.contains('laeuft') || knopf.classList.contains('fertig')) return;
+    if (!navigator.onLine) { zeigen(); return; }
+    knopf.classList.add('laeuft');
+    const c = await caches.open('mg10-dateien');
+    let n = 0, fehler = 0;
+    for (const u of links) {
+      text.textContent = `Speichere … ${n} von ${links.length}`;
+      if (!(await c.match(u))) {
+        try { const r = await fetch(u, { credentials: 'same-origin' }); if (r.ok) await c.put(u, r); else fehler++; } catch (_) { fehler++; }
+      }
+      n++;
+    }
+    knopf.classList.remove('laeuft');
+    await pruefen();
+    if (fehler) text.textContent = `${links.length - fehler} von ${links.length} gespeichert · nochmal tippen`;
+  });
+})();
