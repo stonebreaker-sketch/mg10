@@ -3,7 +3,7 @@
 <div id="notenblatt" class="notenblatt" data-csrf="<?= e(csrf_token()) ?>">
     <div class="karte leer-hinweis"><p>Notenblatt wird geladen …</p></div>
 </div>
-<p class="nb-tipp">Tipp in ein Feld trägt eine Note ein, Tipp auf eine Note ändert oder löscht sie. Ein Punkt an der Note heißt: Klassenarbeit hochgeladen.</p>
+<p class="nb-tipp">Tipp auf „+“ trägt eine weitere Note ein, beliebig viele pro Spalte. Tipp auf eine Note ändert oder löscht sie. Ein Punkt an der Note heißt: Klassenarbeit hochgeladen.</p>
 <p class="fussnote nb-regel">Fachnote: GLN zählt 50 %, KLN 25 %, SL 25 %. Fehlt eine Art, zählen die anderen anteilig. Gesamtnote = Schnitt aller Fachnoten. „2+“ = 1,7 und „2−“ = 2,3.</p>
 <script type="application/json" id="notenDaten"><?= json_encode($notenblatt, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 

@@ -50,7 +50,7 @@
         const eigene = noten.filter((n) => n.art === a);
         const chips = eigene.map((n) => `<button type="button" class="nb-chip ${stufe(n.note)}" data-note="${n.id}" aria-label="${a} ${esc(noteText(n.note))}${n.titel ? ', ' + esc(n.titel) : ''} ändern">${esc(noteText(n.note))}${n.ka ? `<i class="nb-ka ${esc(n.ka.status)}" aria-hidden="true"></i>` : ''}</button>`).join('');
         return `<div class="nb-zelle" role="cell" data-fach="${f.id}" data-art="${a}">
-            <div class="nb-chips">${chips || `<button type="button" class="nb-neu" aria-label="${a} in ${esc(f.kuerzel)} eintragen">+</button>`}</div>
+            <div class="nb-chips">${chips}<button type="button" class="nb-neu" aria-label="Weitere ${a}-Note in ${esc(f.kuerzel)} eintragen">+</button></div>
             ${eigene.length > 1 ? `<small class="nb-ds ${stufe(r.art[a])}">Ø ${zahl(r.art[a])}</small>` : ''}
           </div>`;
       }).join('');

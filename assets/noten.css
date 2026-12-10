@@ -149,3 +149,11 @@
   .nb-fachzelle { align-items: flex-start; padding: 9px 8px 9px 12px; }
   .nb-fachzelle small { display: block; font-size: .78rem; font-weight: 600; color: var(--text); line-height: 1.25; -webkit-line-clamp: unset; overflow: visible; }
 }
+
+/* Mehrere Noten je Art: Noten untereinander aufgelistet, darunter immer ein „+“ für die nächste */
+.nb-zelle { justify-content: flex-start; padding: 7px 3px; }
+.nb-zelle .nb-chips { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 4px; }
+.nb-zelle .nb-chip { min-width: 40px; }
+.nb-zelle .nb-neu { width: 40px; height: 26px; }
+.nb-zelle .nb-ds { margin-top: 1px; padding: 1px 6px; border-radius: 999px; background: var(--nh, var(--bg)); }
+.nb-endnote { align-content: center; }
