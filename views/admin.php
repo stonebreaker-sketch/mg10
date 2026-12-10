@@ -119,6 +119,39 @@ case 'einladungen':
         <p><?= $daten['eingespielt'] ? 'Zuletzt eingespielt: ' . date('d.m.Y H:i', strtotime($daten['eingespielt'])) . '.' : 'Noch nicht eingespielt.' ?> Aktuell online: <?= (int)$daten['blaetter'] ?> Blätter.</p>
         <form method="post"><?= csrf_feld() ?><input type="hidden" name="aktion" value="bestand"><button class="knopf haupt">Grundbestand einspielen</button></form>
     </div>
+    <div class="karte erfassen" id="erfassen">
+        <strong>Inhalte für die Dublettenprüfung</strong>
+        <p class="hinweis klein">Die App liest den gedruckten Text jeder Datei (ohne Handschrift und Namen). So erkennt sie dasselbe Blatt auch als Scan, Foto oder anderes PDF. Neue Uploads werden automatisch erfasst.</p>
+        <?php if ($daten['text_offen']): ?>
+        <p><b id="erfassenZahl"><?= (int)$daten['text_offen'] ?></b> Dateien noch nicht erfasst.</p>
+        <div class="fortschritt"><span id="erfassenBalken"></span></div>
+        <button type="button" class="knopf haupt" id="erfassenKnopf"<?= OPENAI_API_KEY === '' ? ' disabled' : '' ?>>Jetzt erfassen</button>
+        <p class="fehlertext" id="erfassenFehler" hidden></p>
+        <script>
+        (() => {
+          const knopf = document.getElementById('erfassenKnopf'), zahl = document.getElementById('erfassenZahl'), balken = document.getElementById('erfassenBalken'), fehler = document.getElementById('erfassenFehler');
+          const start = <?= (int)$daten['text_offen'] ?>;
+          knopf.addEventListener('click', async () => {
+            knopf.disabled = true; knopf.textContent = 'Wird erfasst …';
+            let offen = start;
+            while (offen > 0) {
+              const d = new FormData(); d.append('aktion', 'erfassen'); d.append('csrf', <?= json_encode(csrf_token()) ?>);
+              let j;
+              try { j = await (await fetch('api.php', { method: 'POST', body: d, credentials: 'same-origin' })).json(); } catch (e) { j = { fehler: 'Verbindung unterbrochen. Einfach nochmal tippen.' }; }
+              if (j.fehler) { fehler.textContent = j.fehler; fehler.hidden = false; break; }
+              offen = j.offen; zahl.textContent = offen;
+              balken.style.width = Math.round((1 - offen / Math.max(start, 1)) * 100) + '%';
+              if (!j.erledigt) break;
+            }
+            knopf.textContent = offen ? 'Weiter erfassen' : 'Fertig ✓';
+            knopf.disabled = !offen;
+          });
+        })();
+        </script>
+        <?php else: ?>
+        <p class="klein">✓ Alle Dateien sind erfasst.</p>
+        <?php endif ?>
+    </div>
     <h2 class="abschnitt">Fehlerprotokoll</h2>
     <div class="karte"><?php if ($daten['fehler']): ?><pre class="klein" style="white-space:pre-wrap;margin:0"><?= e(implode('', $daten['fehler'])) ?></pre><?php else: ?><small>Keine Fehler.</small><?php endif ?></div>
 <?php break; case 'blatt': $b = $daten['blatt']; ?>

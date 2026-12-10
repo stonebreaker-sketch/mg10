@@ -17,7 +17,11 @@
   const z = { gefunden: 0, da: 0, neu: 0, eingeordnet: 0, pruefen: 0, fehler: 0 };
   const gesehen = new Set();      // Prüfsummen, die in dieser Sitzung schon dran waren
   const eintraege = [];
-  let warteschlange = [], laufend = 0, phase = '';
+  let warteschlange = [], laufend = 0, phase = '', abgebrochen = false;
+  // Kennung dieses Upload-Durchgangs: damit lässt sich alles auf einmal zurücknehmen
+  const lauf = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^a-z0-9]/g, '').slice(0, 32);
+  const stopp = new AbortController();
+  const abbrechenKnopf = $('#abbrechenKnopf');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fachVon = (id) => D.faecher.find((f) => f.id === Number(id));
@@ -28,9 +32,9 @@
     .filter((b) => (art === 'loesung' ? !b.loesung : !b.leer) || b.id === gewaehlt)
     .map((b) => `<option value="${b.id}" ${b.id === gewaehlt ? 'selected' : ''}>${esc(b.kuerzel)} · ${esc(b.titel)}</option>`).join('');
 
-  async function senden(daten) {
+  async function senden(daten, signal) {
     daten.append('csrf', D.csrf);
-    const r = await fetch('api.php', { method: 'POST', body: daten, credentials: 'same-origin' });
+    const r = await fetch('api.php', { method: 'POST', body: daten, credentials: 'same-origin', signal });
     let j = {};
     try { j = await r.json(); } catch (e) { j = { fehler: 'Keine Antwort vom Server (' + r.status + ').' }; }
     if (!r.ok || j.fehler) throw new Error(j.fehler || 'Fehler ' + r.status);
@@ -40,7 +44,7 @@
   // ---------- Anzeige ----------
   function zahlen() {
     for (const k of ['gefunden', 'da', 'neu', 'eingeordnet']) $(`[data-z="${k}"]`).textContent = z[k];
-    const fertig = z.eingeordnet + z.pruefen + z.fehler;
+    const fertig = z.eingeordnet + z.fehler;
     const anteil = phase === 'hochladen' ? (z.neu ? fertig / z.neu : 1) : Number(balken.dataset.anteil || 0);
     balken.style.width = Math.round(Math.min(1, anteil) * 100) + '%';
     const n = ueberListe.children.length;
@@ -48,10 +52,15 @@
     ueberText.textContent = n === 1 ? '1 Datei übersprungen' : `${n} Dateien übersprungen`;
     liste.hidden = !eintraege.length;
 
-    const offen = eintraege.filter((e) => e.status === 'pruefen').length;
+    const offen = 0;
     const aktiv = laufend + warteschlange.length;
-    abschluss.hidden = !eintraege.length;
-    if (phase === 'hochladen' && aktiv) {
+    abschluss.hidden = !eintraege.length && phase !== 'pruefen';
+    abbrechenKnopf.textContent = (phase === 'hochladen' && !aktiv) ? 'Alles zurücknehmen' : 'Abbrechen';
+    abbrechenKnopf.hidden = !z.eingeordnet && !aktiv && phase !== 'pruefen';
+    if (phase === 'pruefen') {
+      abschlussText.textContent = 'Wird geprüft …';
+      abschlussKnopf.hidden = true;
+    } else if (phase === 'hochladen' && aktiv) {
       abgleichTitel.textContent = 'Wird hochgeladen und einsortiert …';
       abgleichText.textContent = `${fertig} von ${z.neu} fertig. Bitte die Seite offen lassen.`;
       abschlussText.textContent = `${fertig} von ${z.neu} fertig …`;
@@ -59,10 +68,10 @@
     } else if (phase === 'hochladen') {
       abgleichTitel.textContent = z.neu ? 'Fertig einsortiert' : 'Alles schon da';
       abgleichText.textContent = z.neu
-        ? `${z.eingeordnet} eingereicht${offen ? `, ${offen} ${offen === 1 ? 'braucht' : 'brauchen'} dich noch` : ''}${z.fehler ? `, ${z.fehler} mit Fehler` : ''}.`
+        ? `${z.eingeordnet} eingereicht und einsortiert${offen ? `, ${offen} ${offen === 1 ? 'braucht' : 'brauchen'} dich noch` : ''}${z.fehler ? `, ${z.fehler} mit Fehler` : ''}.`
         : 'Es fehlt nichts. Danke!';
       abschlussText.textContent = offen ? `${offen} ${offen === 1 ? 'Blatt braucht' : 'Blätter brauchen'} dich`
-        : z.fehler ? `${z.fehler} ${z.fehler === 1 ? 'Datei' : 'Dateien'} mit Fehler` : (z.neu ? 'Alles einsortiert ✓' : 'Nichts Neues dabei');
+        : z.fehler ? `${z.fehler} ${z.fehler === 1 ? 'Datei' : 'Dateien'} mit Fehler` : (z.neu ? 'Fertig, danke! ✓' : 'Nichts Neues dabei');
       abschlussKnopf.hidden = false;
       abschlussKnopf.textContent = offen || z.fehler ? 'Ansehen' : 'Fertig';
       abschluss.hidden = !eintraege.length && !z.gefunden;
@@ -97,12 +106,10 @@
     e.el.className = 'datei-zeile fertig';
     e.el.style.cssText = `--f:${farbe[0]};--fh:${farbe[1]}`;
     $('.dz-text', e.el).innerHTML = `<strong>${esc(b ? b.titel : f.titel)}</strong><small><span class="fach-chip">${esc(kuerzel || '?')}</span> ${was}</small>`;
-    $('.dz-status', e.el).innerHTML = '<button type="button" class="dz-aendern" data-aendern aria-label="Ändern"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4L9 19H5v-4z"/></svg></button><span class="haken" aria-label="eingereicht">✓</span>';
-    $('[data-aendern]', e.el).addEventListener('click', () => {
-      const mehr = $('.dz-mehr', e.el);
-      if (!mehr.hidden) { mehr.hidden = true; return; }
-      formular(e, e.formDaten || e.v);
-    });
+    if (e.pruefen) {
+      $('.dz-text small', e.el).insertAdjacentHTML('beforeend', ' <span class="dz-jonas">· Jonas schaut drüber</span>');
+    }
+    $('.dz-status', e.el).innerHTML = '<span class="haken" aria-label="eingereicht">✓</span>';
   }
 
   function zeileFehler(e, text) {
@@ -120,91 +127,6 @@
     });
   }
 
-  function formular(e, v) {
-    const mehr = $('.dz-mehr', e.el);
-    mehr.hidden = false;
-    mehr.innerHTML = `
-      ${v.warnung ? `<div class="warnung">${esc(v.warnung)}</div>` : ''}
-      ${v.hinweis ? `<p class="ki-hinweis">${v.ki ? '<b>Erkannt:</b> ' : ''}${esc(v.hinweis)}</p>` : ''}
-      <form class="formular" novalidate>
-        <label>Was ist es?
-          <select name="art">
-            <option value="neu">Neues Arbeitsblatt</option>
-            <option value="loesung">Lösung zu einem Blatt, das es schon gibt</option>
-            <option value="leer">Leere Fassung zu einem Blatt, das es schon gibt</option>
-          </select>
-        </label>
-        <div data-teil="neu">
-          <div class="schalter" role="radiogroup" aria-label="Zustand">
-            <label><input type="radio" name="als" value="leer"> Leer</label>
-            <label><input type="radio" name="als" value="loesung"> Ausgefüllt (Lösung)</label>
-          </div>
-          <label>Lernfeld / Fach<select name="fach_id">${fachOptionen(Number(v.fach_id))}</select></label>
-          <label>Titel<input name="titel" maxlength="150" value="${esc(v.titel)}"></label>
-          <label>Thema<input name="thema" maxlength="200" value="${esc(v.thema)}" placeholder="Stichworte, optional"></label>
-        </div>
-        <div data-teil="vorhanden"><label>Zu welchem Blatt?<select name="blatt_id"></select></label></div>
-        <label class="check" data-teil="lesbar"><input type="checkbox" name="lesbar" value="1" ${v.lesbar && !v.warnung ? 'checked' : ''}> Gut lesbar, kein Name, keine Klassenarbeit</label>
-        <div class="fehlertext" hidden></div>
-        <div class="reihe kartenknoepfe">
-          <button type="submit" class="knopf haupt">${e.status === 'eingereicht' ? 'Speichern' : 'Einreichen'}</button>
-          <button type="button" class="knopf klein" data-weg>${v.schon_da ? 'Weglassen (ist schon da)' : 'Weglassen'}</button>
-        </div>
-      </form>`;
-    const f = $('form', mehr);
-    f.art.value = v.art;
-    (f.querySelector(`input[name="als"][value="${v.als}"]`) || f.querySelector('input[name="als"]')).checked = true;
-    const blattSel = f.blatt_id;
-    const aktualisieren = () => {
-      const art = f.art.value;
-      const vorher = Number(blattSel.value) || Number(v.blatt_id);
-      $('[data-teil="neu"]', f).hidden = art !== 'neu';
-      $('[data-teil="vorhanden"]', f).hidden = art === 'neu';
-      if (art !== 'neu') blattSel.innerHTML = blattOptionen(art, vorher);
-      $('[data-teil="lesbar"]', f).hidden = !(art === 'loesung' || (art === 'neu' && f.als.value === 'loesung'));
-    };
-    f.art.addEventListener('change', aktualisieren);
-    f.querySelectorAll('input[name="als"]').forEach((r) => r.addEventListener('change', aktualisieren));
-    aktualisieren();
-    f.addEventListener('submit', (ev) => { ev.preventDefault(); speichern(e, f); });
-    $('[data-weg]', f).addEventListener('click', async () => {
-      try { const d = new FormData(); d.append('aktion', 'verwerfen'); d.append('id', e.id); await senden(d); } catch (err) {}
-      if (e.status === 'eingereicht') z.eingeordnet--;
-      if (e.status === 'pruefen') z.pruefen--;
-      z.neu--;
-      e.status = 'weg';
-      e.el.remove();
-      eintraege.splice(eintraege.indexOf(e), 1);
-      zahlen();
-    });
-  }
-
-  async function speichern(e, f) {
-    const fehler = $('.fehlertext', f);
-    const d = new FormData(f);
-    d.append('aktion', 'speichern');
-    d.append('id', e.id);
-    const knopf = $('button[type="submit"]', f);
-    const vorher = knopf.textContent;
-    knopf.disabled = true; knopf.textContent = 'Speichert …';
-    try {
-      await senden(d);
-      e.formDaten = { art: f.art.value, als: f.als.value, fach_id: Number(f.fach_id.value), blatt_id: Number(f.blatt_id.value), titel: f.titel.value, thema: f.thema.value };
-      const b = blattVon(e.formDaten.blatt_id);
-      if (b && e.formDaten.art === 'loesung') b.loesung = true;
-      if (b && e.formDaten.art === 'leer') b.leer = true;
-      if (e.status === 'pruefen') { z.pruefen--; z.eingeordnet++; }
-      e.status = 'eingereicht';
-      $('.dz-mehr', e.el).hidden = true;
-      zeileEingereicht(e);
-      e.el.classList.add('bing');
-      zahlen();
-    } catch (err) {
-      fehler.textContent = err.message; fehler.hidden = false;
-      knopf.disabled = false; knopf.textContent = vorher;
-    }
-  }
-
   // ---------- Hochladen ----------
   async function hochladen(e) {
     $('.dz-text small', e.el).textContent = e.pfad || (D.ki ? 'Wird gelesen …' : 'Wird hochgeladen …');
@@ -212,14 +134,17 @@
     d.append('aktion', 'hochladen');
     d.append('auto', '1');
     d.append('pfad', e.pfad);
+    d.append('lauf', lauf);
     try {
       // Inhalt selbst einlesen und als neue Datei schicken: robuster bei Ordnern und Namen mit Umlauten
       let teil = e.datei;
       try { teil = new File([await e.datei.arrayBuffer()], e.datei.name, { type: typVon(e.datei) }); } catch (err) { teil = e.datei; }
       d.append('datei', teil, e.datei.name);
-      const j = await senden(d);
+      if (abgebrochen) return;
+      const j = await senden(d, stopp.signal);
+      if (j.abgebrochen || abgebrochen) return;
       if (j.doppelt) {
-        z.neu--; z.da++;
+        z.neu--; z.da++;   // gleicher Inhalt schon in der Datenbank: still weg, steht in der Übersicht
         ueberspringen(e.datei.name, e.pfad, j.doppelt.replace(/\.$/, ''));
         e.el.remove();
         eintraege.splice(eintraege.indexOf(e), 1);
@@ -227,20 +152,14 @@
       }
       e.id = j.id;
       e.v = j.vorschlag;
-      if (j.eingereicht) {
-        e.status = 'eingereicht'; z.eingeordnet++;
-        const b = blattVon(e.v.blatt_id);
-        if (b && e.v.art === 'loesung') b.loesung = true;
-        if (b && e.v.art === 'leer') b.leer = true;
-        zeileEingereicht(e);
-      } else {
-        e.status = 'pruefen'; z.pruefen++;
-        e.el.className = 'datei-zeile pruefen';
-        $('.dz-text small', e.el).textContent = e.v.schon_da ? 'Vermutlich schon da' : 'Bitte kurz prüfen';
-        $('.dz-status', e.el).innerHTML = '<span class="frage">?</span>';
-        formular(e, e.v);
-      }
+      e.pruefen = !!j.pruefen;
+      e.status = 'eingereicht'; z.eingeordnet++;
+      const b = blattVon(e.v.blatt_id);
+      if (b && e.v.art === 'loesung') b.loesung = true;
+      if (b && e.v.art === 'leer') b.leer = true;
+      zeileEingereicht(e);
     } catch (err) {
+      if (abgebrochen) return;
       // Verbindung kurz weg (z. B. im Funkloch): bis zu zweimal neu versuchen
       if (err instanceof TypeError && (e.versuche = (e.versuche || 0) + 1) <= 2) {
         await new Promise((ok) => setTimeout(ok, 1500 * e.versuche));
@@ -293,13 +212,13 @@
     z.gefunden += funde.length;
     abgleichTitel.textContent = `${funde.length} ${funde.length === 1 ? 'Datei' : 'Dateien'} gefunden`;
     abgleichText.textContent = 'Wird mit dem Server abgeglichen …';
-    abschluss.hidden = true;
 
     // 1. Typ und Größe, 2. Prüfsumme auf dem Gerät
     const kandidaten = [];
     const imOrdner = new Map();
     let i = 0;
     for (const x of funde) {
+      if (abgebrochen) return;
       i++;
       balken.dataset.anteil = String(i / funde.length * 0.9);
       zahlen();
@@ -387,13 +306,25 @@
   const ordnerGeht = 'webkitdirectory' in document.createElement('input');
   if (ios || !ordnerGeht) { $('#ordnerKnopf').hidden = true; if (ios) $('#iosHinweis').hidden = false; }
 
+  abbrechenKnopf.addEventListener('click', async () => {
+    const frage = z.eingeordnet ? `Upload abbrechen? Die ${z.eingeordnet} schon hochgeladenen Dateien werden wieder gelöscht.` : 'Upload abbrechen?';
+    if (!confirm(frage)) return;
+    abgebrochen = true;
+    warteschlange = [];
+    stopp.abort();
+    abbrechenKnopf.disabled = abschlussKnopf.disabled = true;
+    abschlussText.textContent = 'Wird abgebrochen …';
+    try { const d = new FormData(); d.append('aktion', 'abbrechen'); d.append('lauf', lauf); await senden(d); } catch (err) {}
+    location.reload();
+  });
+
   abschlussKnopf.addEventListener('click', () => {
-    const erste = eintraege.find((x) => x.status === 'pruefen') || eintraege.find((x) => x.status === 'fehler');
+    const erste = eintraege.find((x) => x.status === 'fehler');
     if (erste) erste.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     else location.reload();
   });
 
   window.addEventListener('beforeunload', (ev) => {
-    if (laufend || warteschlange.length || phase === 'pruefen') { ev.preventDefault(); ev.returnValue = ''; }
+    if (!abgebrochen && (laufend || warteschlange.length || phase === 'pruefen')) { ev.preventDefault(); ev.returnValue = ''; }
   });
 })();

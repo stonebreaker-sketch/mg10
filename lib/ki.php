@@ -5,6 +5,60 @@ require_once __DIR__ . '/app.php';
 
 function ki_verfuegbar(): bool { return OPENAI_API_KEY !== '' && function_exists('curl_init'); }
 
+/** Was die KI für den Inhaltsvergleich abschreiben soll: nur Gedrucktes, nichts Persönliches. */
+const DRUCKTEXT_REGEL = 'der gedruckte Text des Blatts wörtlich (Überschriften, Aufgaben- und Infotexte, Tabellenköpfe), höchstens 1500 Zeichen, '
+    . 'von der ersten Seite an. Ohne Handschrift, ohne eingetragene Antworten, ohne Namen, Datum, Klasse und Schulname. Leer lassen, wenn kaum gedruckter Text da ist.';
+
+function ki_dateiteil(string $pfad, string $typ): array
+{
+    $daten = base64_encode((string)file_get_contents($pfad));
+    return $typ === 'application/pdf'
+        ? ['type' => 'input_file', 'filename' => 'blatt.pdf', 'file_data' => 'data:application/pdf;base64,' . $daten]
+        : ['type' => 'input_image', 'image_url' => 'data:' . $typ . ';base64,' . $daten];
+}
+
+/** Eine Anfrage an die Responses API mit festem JSON-Schema. Gibt das Ergebnis oder ['fehler' => …] zurück. */
+function ki_anfrage(string $anweisung, array $teil, array $schema, string $name): array
+{
+    $anfrage = [
+        'model' => OPENAI_MODEL,
+        'reasoning' => ['effort' => 'low'],
+        'store' => false, // OpenAI soll den Inhalt nicht aufbewahren
+        'input' => [['role' => 'user', 'content' => [['type' => 'input_text', 'text' => $anweisung], $teil]]],
+        'text' => ['format' => ['type' => 'json_schema', 'name' => $name, 'strict' => true, 'schema' => $schema]],
+    ];
+    $ch = curl_init(OPENAI_URL);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 90,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . OPENAI_API_KEY],
+        CURLOPT_POSTFIELDS => json_encode($anfrage, JSON_UNESCAPED_UNICODE),
+    ]);
+    $antwort = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $json = is_string($antwort) ? json_decode($antwort, true) : null;
+    if ($code !== 200 || !is_array($json)) {
+        return ['fehler' => 'KI nicht erreichbar (HTTP ' . $code . ')' . (is_array($json) && isset($json['error']['message']) ? ': ' . $json['error']['message'] : '')];
+    }
+    $text = '';
+    foreach ($json['output'] ?? [] as $o) {
+        foreach ($o['content'] ?? [] as $c) if (($c['type'] ?? '') === 'output_text') $text .= $c['text'];
+    }
+    $v = json_decode($text, true);
+    return is_array($v) ? $v : ['fehler' => 'Antwort der KI nicht lesbar.'];
+}
+
+/** Nur den gedruckten Text einer Datei lesen (für den Bestand). Gibt den Text oder null bei Fehler zurück. */
+function ki_drucktext(string $pfad, string $typ): ?string
+{
+    if (!ki_verfuegbar() || !is_file($pfad)) return null;
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['drucktext'], 'properties' => ['drucktext' => ['type' => 'string']]];
+    $v = ki_anfrage('Schreib aus diesem Arbeitsblatt ab: ' . DRUCKTEXT_REGEL . ' Antworte nur mit dem JSON-Schema.', ki_dateiteil($pfad, $typ), $schema, 'drucktext');
+    return isset($v['fehler']) ? null : mb_substr(trim((string)($v['drucktext'] ?? '')), 0, 2500);
+}
+
 /** Holt einen Vorschlag und speichert ihn am Upload. Gibt den Vorschlag oder null zurück. */
 function ki_vorschlag(int $uploadId): ?array
 {
@@ -38,17 +92,15 @@ function ki_vorschlag(int $uploadId): ?array
         . "Ist dasselbe Blatt schon vorhanden oder eingereicht, nimm genau denselben Titel.\n\n"
         . "Bestimme: fach (Kürzel), titel (kurz und eindeutig, z. B. \"AB2 Schallwahrnehmung: vertikale Ebene\"), thema (wenige Stichworte zum Inhalt), ausgefuellt (true, wenn Antworten eingetragen sind), "
         . "lesbar (false, wenn Handschrift oder Scan schwer lesbar ist), gleiches_blatt (ID eines vorhandenen Blatts, das dasselbe Arbeitsblatt ist, sonst 0), "
-        . "klassenarbeit (true, wenn es eine benotete Klassenarbeit oder Prüfung mit Namen ist), begruendung (ein Satz auf Deutsch).";
+        . "klassenarbeit (true, wenn es eine benotete Klassenarbeit oder Prüfung mit Namen ist), begruendung (ein Satz auf Deutsch), "
+        . "drucktext: " . DRUCKTEXT_REGEL . "";
 
-    $daten = base64_encode((string)file_get_contents($pfad));
-    $teil = $u['typ'] === 'application/pdf'
-        ? ['type' => 'input_file', 'filename' => 'upload.pdf', 'file_data' => 'data:application/pdf;base64,' . $daten]
-        : ['type' => 'input_image', 'image_url' => 'data:' . $u['typ'] . ';base64,' . $daten];
+    $teil = ki_dateiteil($pfad, $u['typ']);
 
     $schema = [
         'type' => 'object',
         'additionalProperties' => false,
-        'required' => ['fach', 'titel', 'thema', 'ausgefuellt', 'lesbar', 'gleiches_blatt', 'klassenarbeit', 'begruendung'],
+        'required' => ['fach', 'titel', 'thema', 'ausgefuellt', 'lesbar', 'gleiches_blatt', 'klassenarbeit', 'begruendung', 'drucktext'],
         'properties' => [
             'fach' => ['type' => 'string'],
             'titel' => ['type' => 'string'],
@@ -58,40 +110,17 @@ function ki_vorschlag(int $uploadId): ?array
             'gleiches_blatt' => ['type' => 'integer'],
             'klassenarbeit' => ['type' => 'boolean'],
             'begruendung' => ['type' => 'string'],
+            'drucktext' => ['type' => 'string'],
         ],
     ];
-    $anfrage = [
-        'model' => OPENAI_MODEL,
-        'reasoning' => ['effort' => 'low'],
-        'store' => false, // OpenAI soll den Inhalt nicht aufbewahren
-        'input' => [['role' => 'user', 'content' => [['type' => 'input_text', 'text' => $anweisung], $teil]]],
-        'text' => ['format' => ['type' => 'json_schema', 'name' => 'vorschlag', 'strict' => true, 'schema' => $schema]],
-    ];
-
-    $ch = curl_init(OPENAI_URL);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 90,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . OPENAI_API_KEY],
-        CURLOPT_POSTFIELDS => json_encode($anfrage, JSON_UNESCAPED_UNICODE),
-    ]);
-    $antwort = curl_exec($ch);
-    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    $json = is_string($antwort) ? json_decode($antwort, true) : null;
-    if ($code !== 200 || !is_array($json)) {
-        $fehler = ['fehler' => 'KI nicht erreichbar (HTTP ' . $code . ')' . (is_array($json) && isset($json['error']['message']) ? ': ' . $json['error']['message'] : '')];
-        $db->prepare('UPDATE uploads SET ki = ? WHERE id = ?')->execute([json_encode($fehler, JSON_UNESCAPED_UNICODE), $uploadId]);
-        return $fehler;
+    $v = ki_anfrage($anweisung, $teil, $schema, 'vorschlag');
+    if (isset($v['fehler'])) {
+        $db->prepare('UPDATE uploads SET ki = ? WHERE id = ?')->execute([json_encode($v, JSON_UNESCAPED_UNICODE), $uploadId]);
+        return $v;
     }
-    $text = '';
-    foreach ($json['output'] ?? [] as $o) {
-        foreach ($o['content'] ?? [] as $c) if (($c['type'] ?? '') === 'output_text') $text .= $c['text'];
-    }
-    $v = json_decode($text, true);
-    if (!is_array($v)) $v = ['fehler' => 'Antwort der KI nicht lesbar.'];
+    $druck = mb_substr(trim((string)($v['drucktext'] ?? '')), 0, 2500);
+    unset($v['drucktext']);   // steht in eigener Spalte, nicht doppelt im KI-Feld
+    $db->prepare('UPDATE uploads SET drucktext = ? WHERE id = ?')->execute([$druck, $uploadId]);
     $db->prepare('UPDATE uploads SET ki = ? WHERE id = ?')->execute([json_encode($v, JSON_UNESCAPED_UNICODE), $uploadId]);
     return $v;
 }

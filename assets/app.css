@@ -934,3 +934,20 @@ body.ist-offline .offline-knopf:not(.fertig) { opacity: .45; }
 .upload small.pfad { overflow-wrap: anywhere; }
 :root[data-thema="dunkel"] .datei-zeile.pruefen { background: color-mix(in srgb, #e0b24a 14%, var(--karte)); }
 :root[data-thema="dunkel"] .alle-uebernehmen { background: linear-gradient(135deg, color-mix(in srgb, var(--akzent) 22%, var(--karte)), var(--karte) 70%); }
+.abschluss-knoepfe { display: flex; gap: 8px; align-items: center; flex: none; }
+.abschluss-knoepfe .knopf[hidden] { display: none; }
+.abschluss .knopf.klein { min-height: 42px; }
+.dz-jonas { color: var(--gelb-text, #9a6700); font-weight: 600; }
+.erfassen .fortschritt { margin: 8px 0 12px; }
+
+/* Upload: Regeln gut sichtbar oben */
+.upload-regeln { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 2px 0 16px; }
+@media (max-width: 420px) { .upload-regeln { grid-template-columns: 1fr; gap: 8px; } }
+.regel { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-k); background: var(--karte); box-shadow: var(--schatten); border: 1px solid var(--linie); }
+.regel strong { display: block; font-size: .95rem; line-height: 1.25; }
+.regel small { display: block; font-size: .8rem; color: var(--leise); line-height: 1.3; }
+.regel-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--akzent-hell); color: var(--akzent); font-weight: 900; font-size: 1.1rem; }
+.regel-ico .ico { width: 20px; height: 20px; }
+.regel.stopp { background: color-mix(in srgb, var(--rot-hell) 70%, var(--karte)); border-color: color-mix(in srgb, var(--rot) 30%, transparent); }
+.regel.stopp .regel-ico { background: var(--rot); color: #fff; box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--rot) 70%, transparent); }
+.regel.stopp strong { color: var(--rot); }

@@ -4,9 +4,27 @@
 // 2. Mitschüler prüft die Felder und speichert -> Status "eingereicht", wartet auf die Freigabe durch den Admin.
 declare(strict_types=1);
 require_once __DIR__ . '/app.php';
+require_once __DIR__ . '/inhalt.php';
 
 /** Datei gibt es schon: kein Fehler, wird beim Ordner-Upload still übersprungen. */
 final class DoppeltException extends RuntimeException {}
+
+function lauf_id(string $lauf): string { return preg_match('/^[a-z0-9]{8,40}$/', $lauf) ? $lauf : ''; }
+function lauf_datei(string $lauf): string { return DATA_DIR . '/abbruch-' . $lauf; }
+function lauf_abgebrochen(string $lauf): bool { return ($l = lauf_id($lauf)) !== '' && is_file(lauf_datei($l)); }
+
+/** Ganzen Upload-Durchgang abbrechen: alles, was dieser Mitschüler darin hochgeladen hat und noch nicht freigegeben ist, löschen. */
+function lauf_abbrechen(array $ich, string $lauf): int
+{
+    $lauf = lauf_id($lauf);
+    if ($lauf === '') return 0;
+    @touch(lauf_datei($lauf));   // Uploads, die gerade noch laufen, löschen sich am Ende selbst
+    $st = db()->prepare("SELECT id FROM uploads WHERE lauf = ? AND benutzer_id = ? AND status IN ('entwurf', 'eingereicht')");
+    $st->execute([$lauf, $ich['id']]);
+    $ids = $st->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($ids as $id) upload_verwerfen($ich, (int)$id);
+    return count($ids);
+}
 
 /** Alte, nie gespeicherte Entwürfe (älter als 1 Tag) wegräumen. */
 function entwuerfe_aufraeumen(): void
@@ -17,6 +35,7 @@ function entwuerfe_aufraeumen(): void
         @unlink(EINGANG_DIR . '/' . $u['datei']);
         db()->prepare('DELETE FROM uploads WHERE id = ?')->execute([$u['id']]);
     }
+    foreach (glob(DATA_DIR . '/abbruch-*') ?: [] as $d) if (filemtime($d) < time() - 86400) @unlink($d);
 }
 
 /** Welche der Prüfsummen gibt es schon (online, eingereicht oder als Entwurf)? Gibt [sha => Beschreibung] zurück. */
@@ -58,7 +77,7 @@ function pfad_hinweis(string $pfad): array
 }
 
 /** Schritt 1: Datei prüfen und als Entwurf ablegen. Gibt die Upload-ID zurück. */
-function upload_datei(array $ich, ?array $f, string $pfad = ''): int
+function upload_datei(array $ich, ?array $f, string $pfad = '', string $lauf = ''): int
 {
     if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) throw new RuntimeException('Keine Datei angekommen.');
     if (in_array($f['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $f['size'] > MAX_UPLOAD) {
@@ -83,8 +102,8 @@ function upload_datei(array $ich, ?array $f, string $pfad = ''): int
     $original = mb_substr(basename((string)$f['name']), 0, 150);
     $titel = mb_substr(trim(preg_replace('/[_-]+/', ' ', pathinfo($original, PATHINFO_FILENAME))), 0, 150);
     $pfad = mb_substr(trim(str_replace('\\', '/', $pfad), '/'), 0, 300);
-    db()->prepare("INSERT INTO uploads (benutzer_id, original, datei, typ, groesse, sha, sha_roh, pfad, art, titel, status, erstellt) VALUES (?,?,?,?,?,?,?,?,?,?,'entwurf',?)")
-        ->execute([$ich['id'], $original, $name, $typ, (int)$f['size'], $sha, $roh === $sha ? null : $roh, $pfad, 'neu', $titel, jetzt()]);
+    db()->prepare("INSERT INTO uploads (benutzer_id, original, datei, typ, groesse, sha, sha_roh, pfad, lauf, art, titel, status, erstellt) VALUES (?,?,?,?,?,?,?,?,?,?,?,'entwurf',?)")
+        ->execute([$ich['id'], $original, $name, $typ, (int)$f['size'], $sha, $roh === $sha ? null : $roh, $pfad, lauf_id($lauf) ?: null, 'neu', $titel, jetzt()]);
     return (int)db()->lastInsertId();
 }
 
@@ -115,7 +134,24 @@ function upload_vorschlag(int $id): array
     $ausgefuellt = !empty($ki['ausgefuellt']);
     $v['als'] = $ausgefuellt ? 'loesung' : 'leer';
     $v['lesbar'] = !empty($ki['lesbar']);
-    $gleich = blatt((int)($ki['gleiches_blatt'] ?? 0));
+    $seite = $ausgefuellt ? 'loesung' : 'leer';
+    $seiteText = $ausgefuellt ? 'Lösung' : 'leer';
+    // 1. Inhaltsvergleich am gedruckten Text (sicherer als der Titel, klappt auch bei Scan gegen PDF)
+    $treffer = inhalt_treffer($u['drucktext'] ?? '', (int)$u['id']);
+    $gleich = $treffer ? null : blatt((int)($ki['gleiches_blatt'] ?? 0));
+    if ($treffer) {
+        $v['fach_id'] = $treffer['fach_id'] ?: $v['fach_id'];
+        if ($treffer['hat_' . $seite]) {
+            $v['doppelt'] = 'Gleicher Inhalt wie „' . $treffer['titel'] . '“ (' . trim($treffer['kuerzel'] . ', ' . $seiteText, ', ') . ')' . ($treffer['quelle'] === 'upload' ? ', wartet schon auf Freigabe' : '');
+        } elseif ($treffer['quelle'] === 'blatt') {
+            $v['art'] = $seite; $v['blatt_id'] = $treffer['id']; $v['titel'] = $treffer['titel'];
+        } elseif (!empty($treffer['blatt_id'])) {
+            $v['art'] = $seite; $v['blatt_id'] = $treffer['blatt_id']; $v['titel'] = $treffer['titel'];
+        } else {
+            $v['titel'] = $treffer['titel'];   // gleicher Titel: bei der Freigabe landen beide Fassungen am selben Blatt
+        }
+    }
+    // 2. Sonst die Einschätzung der KI nach Titel und Thema
     if ($gleich) {
         $v['fach_id'] = (int)$gleich['fach_id'];
         if ($ausgefuellt && !$gleich['datei_loesung']) { $v['art'] = 'loesung'; $v['blatt_id'] = (int)$gleich['id']; }
@@ -165,13 +201,19 @@ function upload_speichern(array $ich, int $id, array $p): void
 /** Vorschlag ohne Rückfrage einreichen, wenn er vollständig und unauffällig ist. Gibt true zurück, wenn eingereicht. */
 function upload_automatisch(array $ich, int $id, array $v): bool
 {
-    if (!empty($v['pruefen'])) return false;
-    try {
-        upload_speichern($ich, $id, ['art' => $v['art'], 'als' => $v['als'], 'fach_id' => $v['fach_id'], 'blatt_id' => $v['blatt_id'], 'titel' => $v['titel'], 'thema' => $v['thema'], 'lesbar' => $v['lesbar'] ? '1' : '']);
-        return true;
-    } catch (RuntimeException) {
-        return false;
+    if (empty($v['pruefen'])) {
+        try {
+            upload_speichern($ich, $id, ['art' => $v['art'], 'als' => $v['als'], 'fach_id' => $v['fach_id'], 'blatt_id' => $v['blatt_id'], 'titel' => $v['titel'], 'thema' => $v['thema'], 'lesbar' => '1']);
+            return true;
+        } catch (RuntimeException) {
+            // unten trotzdem einreichen, Jonas entscheidet
+        }
     }
+    // Unklar (kein Fach, Warnung der KI): so weit wie erkannt einreichen, der Admin ordnet im Eingang zu
+    $notiz = trim((string)($v['warnung'] ?? ''));
+    db()->prepare("UPDATE uploads SET art = 'neu', als = ?, fach_id = ?, blatt_id = NULL, titel = ?, thema = ?, notiz = ?, status = 'eingereicht', erstellt = ? WHERE id = ? AND benutzer_id = ? AND status = 'entwurf'")
+        ->execute([$v['als'] === 'loesung' ? 'loesung' : 'leer', $v['fach_id'] ?: null, mb_substr((string)$v['titel'], 0, 150), mb_substr((string)$v['thema'], 0, 200), $notiz, jetzt(), $id, $ich['id']]);
+    return false;
 }
 
 function upload_verwerfen(array $ich, int $id): void

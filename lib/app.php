@@ -242,6 +242,10 @@ function migrieren(PDO $db): void
         $db->exec("UPDATE faecher SET beschreibung = 'WiSo-Heft (Fotos und Scans der Heftseiten), Ausbildung, Arbeitsrecht, Sozialversicherung, Wirtschaft' WHERE kuerzel = 'WISO' AND beschreibung = ''");
         $db->exec('PRAGMA user_version = 11');
     }
+    if ($v < 12) {
+        // v12: gedruckter Text je Fassung, damit gleiche Blätter auch als Scan, Foto oder anderes PDF erkannt werden
+        $db->exec("ALTER TABLE blaetter ADD COLUMN text_leer TEXT; ALTER TABLE blaetter ADD COLUMN text_loesung TEXT; ALTER TABLE uploads ADD COLUMN drucktext TEXT; ALTER TABLE uploads ADD COLUMN lauf TEXT; PRAGMA user_version = 12;");
+    }
 }
 
 const TERMIN_ARTEN = [

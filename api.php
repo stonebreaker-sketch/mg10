@@ -35,7 +35,9 @@ try {
         case 'hochladen':
             entwuerfe_aufraeumen();
             try {
-                $id = upload_datei($ich, $_FILES['datei'] ?? null, (string)($_POST['pfad'] ?? ''));
+                $lauf = (string)($_POST['lauf'] ?? '');
+                if (lauf_abgebrochen($lauf)) antwort(['abgebrochen' => true]);
+                $id = upload_datei($ich, $_FILES['datei'] ?? null, (string)($_POST['pfad'] ?? ''), $lauf);
             } catch (DoppeltException $ex) {
                 antwort(['doppelt' => $ex->getMessage()]);
             }
@@ -44,12 +46,30 @@ try {
                 set_time_limit(120);
                 try { ki_vorschlag($id); } catch (Throwable) {}
             }
+            // Vergleich und Einreichen nacheinander, damit zwei gleichzeitige Uploads desselben Blatts sich sehen
+            $sperre = fopen(DATA_DIR . '/inhalt.lock', 'c');
+            if ($sperre) flock($sperre, LOCK_EX);
             $v = upload_vorschlag($id);
-            $eingereicht = !empty($_POST['auto']) && upload_automatisch($ich, $id, $v);
-            antwort(['id' => $id, 'vorschlag' => $v, 'eingereicht' => $eingereicht]);
+            if (lauf_abgebrochen($lauf)) { upload_verwerfen($ich, $id); antwort(['abgebrochen' => true]); }
+            if (!empty($v['doppelt'])) {
+                // Inhalt gibt es schon: Datei sofort wieder löschen, Mitschüler muss nichts tun
+                upload_verwerfen($ich, $id);
+                antwort(['doppelt' => $v['doppelt']]);
+            }
+            $sicher = upload_automatisch($ich, $id, $v);
+            antwort(['id' => $id, 'vorschlag' => $v, 'eingereicht' => true, 'pruefen' => !$sicher]);
         case 'speichern':
             upload_speichern($ich, (int)($_POST['id'] ?? 0), $_POST);
             antwort(['ok' => true]);
+        case 'erfassen':
+            // Admin: gedruckten Text vom Bestand nachträglich lesen lassen, ein paar Dateien pro Aufruf
+            if (!ist_admin()) antwort(['fehler' => 'Nur für den Admin.'], 403);
+            require_once __DIR__ . '/lib/inhalt.php';
+            session_write_close();
+            set_time_limit(300);
+            antwort(bestand_erfassen(3));
+        case 'abbrechen':
+            antwort(['geloescht' => lauf_abbrechen($ich, (string)($_POST['lauf'] ?? ''))]);
         case 'verwerfen':
             upload_verwerfen($ich, (int)($_POST['id'] ?? 0));
             antwort(['ok' => true]);

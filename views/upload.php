@@ -10,7 +10,10 @@ $daten = [
 <script>window.MG10 = <?= json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 
 <div class="upload-flaeche">
-<p class="hinweis klein mitte upload-oben">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
+<section class="upload-regeln" aria-label="Bitte beachten">
+    <div class="regel"><span class="regel-ico"><?= ui_symbol('schloss') ?></span><span><strong>Jonas prüft alles</strong><small>Erst danach geht es online.</small></span></div>
+    <div class="regel stopp"><span class="regel-ico">!</span><span><strong>Keine Klassenarbeiten hochladen</strong><small>Nur Arbeitsblätter, leer oder mit Lösung.</small></span></div>
+</section>
 
 <section class="karte abgleich" id="abgleich" hidden aria-live="polite">
     <div class="abgleich-kopf">
@@ -34,13 +37,16 @@ $daten = [
 
 <div class="abschluss" id="abschluss" hidden>
     <span id="abschlussText"></span>
-    <button type="button" class="knopf haupt" id="abschlussKnopf">Fertig</button>
+    <span class="abschluss-knoepfe">
+        <button type="button" class="knopf klein" id="abbrechenKnopf">Abbrechen</button>
+        <button type="button" class="knopf haupt" id="abschlussKnopf" hidden>Fertig</button>
+    </span>
 </div>
 
 <div class="ablage karte" id="ablage">
     <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
     <strong>Blätter oder ganze Ordner</strong>
-    <small>Hierher ziehen oder auswählen. Was es schon gibt, wird übersprungen; der Rest wird<?= OPENAI_API_KEY !== '' ? ' erkannt und' : '' ?> automatisch einsortiert. PDF, JPG, PNG bis 6 MB.</small>
+    <small>Hierher ziehen oder auswählen, sonst nichts tun. Was es schon gibt, auch als Scan oder Foto, fliegt automatisch raus. Der Rest wird von selbst einsortiert. PDF, JPG, PNG bis 6 MB.</small>
     <div class="ablage-knoepfe">
         <label class="knopf haupt" id="ordnerKnopf"><input type="file" id="ordner" webkitdirectory multiple hidden><?= ui_symbol('ordner', 'ico mini') ?> Ordner wählen</label>
         <label class="knopf"><input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden><?= ui_symbol('plus', 'ico mini') ?> Dateien wählen</label>
