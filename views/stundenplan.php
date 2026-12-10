@@ -110,7 +110,7 @@ $ersteZeile = $hatTermine ? 3 : 2;
         <div class="dateien arbeit-dateien">
             <?php foreach ($dl as $d): $darfD = (int)$d['benutzer_id'] === (int)$ich['id'] || $ich['rolle'] === 'admin'; ?>
             <div class="datei-zeile">
-                <a class="datei leer" href="datei.php?id=<?= (int)$d['id'] ?>&amp;art=termin" target="_blank" rel="noopener">
+                <a class="datei leer" <?= ansehen_attr((int)$d['id'], 'termin', pathinfo($d['original'], PATHINFO_FILENAME)) ?>>
                     <span class="datei-ico"><?= ui_symbol('leer') ?></span>
                     <span class="datei-text"><strong><?= e(pathinfo($d['original'], PATHINFO_FILENAME)) ?></strong><small><?= $d['typ'] === 'application/pdf' ? 'PDF' : 'Bild' ?> · von <?= e($d['name'] ?? '–') ?> · öffnen</small></span>
                 </a>

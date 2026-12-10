@@ -625,6 +625,12 @@ function code_erzeugen(): string
 
 // ---------------------------------------------------------------- Hilfen
 
+/** Link zur Datei-Ansicht mit Zurück-Knopf (statt die Datei direkt zu öffnen). data-datei nennt die Datei selbst, fürs Offline-Speichern. */
+function ansehen_attr(int $id, string $art, string $titel): string
+{
+    return 'href="ansehen.html#id=' . $id . '&amp;art=' . $art . '&amp;t=' . e(rawurlencode($titel)) . '" data-datei="datei.php?id=' . $id . '&amp;art=' . $art . '"';
+}
+
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
 function weiter(string $ziel): never

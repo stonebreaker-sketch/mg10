@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $titel */
 $tab = $tab ?? '';
-$v = '19';
+$v = '20';
 $m = meldung();
 $tabs = [
     'start' => ['Lernfelder', './', 'lernfelder'],

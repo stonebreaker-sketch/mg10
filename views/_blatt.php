@@ -12,7 +12,7 @@ $art = fn(?string $typ) => $typ === 'application/pdf' ? 'PDF' : ($typ ? 'Bild' :
     </div>
     <div class="dateien">
         <?php if ($b['datei_leer']): ?>
-        <a class="datei leer" href="datei.php?id=<?= (int)$b['id'] ?>&amp;art=leer" target="_blank" rel="noopener">
+        <a class="datei leer" <?= ansehen_attr((int)$b['id'], 'leer', $b['titel']) ?>>
             <span class="datei-ico"><?= ui_symbol('leer') ?></span>
             <span class="datei-text"><strong>Leeres Blatt</strong><small>noch nicht ausgefüllt · <?= $art($b['typ_leer'] ?? null) ?> öffnen</small></span>
         </a>
@@ -23,7 +23,7 @@ $art = fn(?string $typ) => $typ === 'application/pdf' ? 'PDF' : ($typ ? 'Bild' :
         </a>
         <?php endif ?>
         <?php if ($b['datei_loesung']): ?>
-        <a class="datei loesung" href="datei.php?id=<?= (int)$b['id'] ?>&amp;art=loesung" target="_blank" rel="noopener">
+        <a class="datei loesung" <?= ansehen_attr((int)$b['id'], 'loesung', $b['titel']) ?>>
             <span class="datei-ico"><?= ui_symbol('loesung') ?></span>
             <span class="datei-text"><strong>Lösung</strong><small>ausgefüllt · <?= $art($b['typ_loesung'] ?? null) ?> öffnen</small></span>
         </a>

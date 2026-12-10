@@ -86,7 +86,7 @@
 
   function zeileBauen(e) {
     const li = document.createElement('li');
-    li.className = 'datei-zeile laedt';
+    li.className = 'up-zeile laedt';
     const bild = e.datei.type.startsWith('image/') ? `<img src="${URL.createObjectURL(e.datei)}" alt="">` : '<span class="pdf">PDF</span>';
     li.innerHTML = `<span class="dz-bild">${bild}</span>
       <span class="dz-text"><strong>${esc(e.datei.name)}</strong><small>${esc(e.pfad || 'wartet …')}</small></span>
@@ -103,7 +103,7 @@
     const kuerzel = fach ? fach.kuerzel : (b ? b.kuerzel : '');
     const farbe = (fach || D.faecher.find((x) => x.kuerzel === kuerzel) || {}).farbe || ['#5a51b8', '#e3e0f8'];
     const was = f.art === 'neu' ? (f.als === 'loesung' ? 'Neues Blatt mit Lösung' : 'Neues Blatt') : (f.art === 'loesung' ? 'Fehlende Lösung' : 'Fehlende leere Fassung');
-    e.el.className = 'datei-zeile fertig';
+    e.el.className = 'up-zeile fertig';
     e.el.style.cssText = `--f:${farbe[0]};--fh:${farbe[1]}`;
     $('.dz-text', e.el).innerHTML = `<strong>${esc(b ? b.titel : f.titel)}</strong><small><span class="fach-chip">${esc(kuerzel || '?')}</span> ${was}</small>`;
     if (e.pruefen) {
@@ -114,13 +114,13 @@
 
   function zeileFehler(e, text) {
     e.status = 'fehler';
-    e.el.className = 'datei-zeile abgewiesen';
+    e.el.className = 'up-zeile abgewiesen';
     $('.dz-text small', e.el).textContent = text;
     $('.dz-status', e.el).innerHTML = '<button type="button" class="knopf pille klein" data-nochmal>Nochmal</button>';
     $('[data-nochmal]', e.el).addEventListener('click', () => {
       z.fehler--;
       e.status = 'laedt'; e.versuche = 0;
-      e.el.className = 'datei-zeile laedt';
+      e.el.className = 'up-zeile laedt';
       $('.dz-status', e.el).innerHTML = '<span class="kreisel" aria-label="lädt"></span>';
       warteschlange.push(e);
       weiter();

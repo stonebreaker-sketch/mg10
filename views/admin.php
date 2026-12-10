@@ -167,7 +167,7 @@ case 'einladungen':
     </form>
     <?php foreach (['leer' => 'Leere Fassung', 'loesung' => 'Lösung'] as $art => $name): ?>
     <div class="karte zeile-einfach">
-        <span class="text"><strong><?= $name ?></strong><small><?= $b['datei_' . $art] ? '<a href="datei.php?id=' . (int)$b['id'] . '&amp;art=' . $art . '" target="_blank">ansehen</a>' : 'fehlt' ?></small></span>
+        <span class="text"><strong><?= $name ?></strong><small><?= $b['datei_' . $art] ? '<a ' . ansehen_attr((int)$b['id'], $art, $b['titel']) . '>ansehen</a>' : 'fehlt' ?></small></span>
         <?php if ($b['datei_' . $art]): ?>
         <form method="post" data-frage="<?= $name ?> entfernen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="blatt_datei_weg"><input type="hidden" name="art" value="<?= $art ?>"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>"><button class="knopf klein">Entfernen</button></form>
         <?php endif ?>
@@ -195,7 +195,7 @@ case 'einladungen':
                 <?php if (!empty($u['pfad'])): ?><small class="pfad">Ordner: <?= e($u['pfad']) ?></small><?php endif ?>
                 <?php if ($u['notiz']): ?><small>Notiz: <?= e($u['notiz']) ?></small><?php endif ?>
             </span>
-            <a class="knopf klein" href="datei.php?id=<?= (int)$u['id'] ?>&amp;art=eingang" target="_blank" rel="noopener">Ansehen</a>
+            <a class="knopf klein" <?= ansehen_attr((int)$u['id'], 'eingang', $u['titel'] ?: $u['original']) ?>>Ansehen</a>
         </div>
         <?php if ($ki): ?>
         <div class="ki <?= isset($ki['fehler']) ? 'fehler' : '' ?>">

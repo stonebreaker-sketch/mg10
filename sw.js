@@ -1,11 +1,11 @@
 // MG10 offline: Oberfläche, Seiten und Arbeitsblätter bleiben ohne Netz nutzbar.
 // Seiten: erst Netz (max. 4 s), sonst gespeicherte Fassung. Blätter: einmal geöffnet oder
 // per „Lernfeld offline speichern“ geladen, dann auch ohne Netz. Beim Abmelden wird alles gelöscht.
-const V = '19';
+const V = '20';
 const SHELL = 'mg10-shell-v' + V;
 const SEITEN = 'mg10-seiten';
 const DATEIEN = 'mg10-dateien';
-const START = ['assets/app.css?v=' + V, 'assets/app.js?v=' + V, 'assets/upload.js?v=' + V, 'assets/icons/icon-192.png?v=2', 'assets/icons/logo.jpg?v=2', 'manifest.webmanifest', 'offline.html'];
+const START = ['assets/app.css?v=' + V, 'assets/app.js?v=' + V, 'assets/upload.js?v=' + V, 'assets/icons/icon-192.png?v=2', 'assets/icons/logo.jpg?v=2', 'manifest.webmanifest', 'offline.html', 'ansehen.html', 'assets/ansehen.js?v=20', 'assets/pdfjs/pdf.min.js', 'assets/pdfjs/pdf.worker.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(START)).then(() => self.skipWaiting()));
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const c = await caches.open(SEITEN);
-      const alt = await c.match(seitenKey(req.url));
+      const alt = (await c.match(seitenKey(req.url))) || (await caches.match(seitenKey(req.url)));
       try {
         const r = await mitZeitlimit(fetch(req), alt ? 4000 : 20000);
         if (r.ok && !r.redirected && speicherbar(url)) c.put(seitenKey(req.url), r.clone());

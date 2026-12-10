@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ansehen · MG10</title>
+<meta name="theme-color" content="#f7f6fb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>(()=>{try{const w=localStorage.getItem('mg10-thema')||'hell';const d=w==='dunkel'||(w==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.thema=d?'dunkel':'hell';}catch(e){}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png?v=2">
+<link rel="stylesheet" href="assets/app.css?v=20">
+<script src="assets/ansehen.js?v=20" type="module"></script>
+</head>
+<body class="seite-ansehen">
+<header class="ansehen-kopf">
+    <button type="button" class="ansehen-zurueck" id="zurueck"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Zurück</span></button>
+    <div class="ansehen-titel"><strong id="titel">Blatt</strong><small id="untertitel"></small></div>
+    <button type="button" class="ansehen-teilen" id="teilen" aria-label="Teilen oder sichern" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v6.5A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2V12"/></svg></button>
+</header>
+<main class="ansehen-flaeche" id="flaeche">
+    <div class="ansehen-laedt" id="laedt"><span class="kreisel"></span><span>Wird geladen …</span></div>
+</main>
+</body>
+</html>

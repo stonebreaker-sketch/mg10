@@ -219,7 +219,7 @@
   // „Lernfeld offline speichern“
   const knopf = document.querySelector('[data-offline-fach]');
   if (!knopf || !window.caches) return;
-  const links = [...new Set([...document.querySelectorAll('a.datei[href*="datei.php"]')].map((a) => a.href))];
+  const links = [...new Set([...document.querySelectorAll('a.datei[data-datei]')].map((a) => new URL(a.dataset.datei, location.href).href))];
   const text = knopf.querySelector('span');
   if (!links.length) return;
   knopf.hidden = false;
