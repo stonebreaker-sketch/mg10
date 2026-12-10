@@ -37,36 +37,36 @@
   }
 
   function zeichnen() {
-    const teile = daten.faecher.map((f) => {
+    const arten = Object.keys(ARTEN);
+    const kopf = `<div class="nb-zeile nb-kopfzeile" role="row">
+        <span role="columnheader">Fach</span>
+        ${arten.map((a) => `<span role="columnheader" title="${ARTEN[a]}">${a}<small>${daten.gewichte[a]} %</small></span>`).join('')}
+        <span role="columnheader">Note</span>
+      </div>`;
+    const zeilen = daten.faecher.map((f) => {
       const noten = daten.noten.filter((n) => n.fach === f.id);
       const r = rechnen(noten);
-      const zeilen = Object.keys(ARTEN).map((a) => {
-        const chips = noten.filter((n) => n.art === a).map((n) => `
-          <button type="button" class="nb-chip ${stufe(n.note)}" data-note="${n.id}" aria-label="${a} ${esc(noteText(n.note))}${n.titel ? ', ' + esc(n.titel) : ''}">
-            ${esc(noteText(n.note))}${n.ka ? `<i class="nb-ka ${esc(n.ka.status)}" aria-hidden="true"></i>` : ''}
-          </button>`).join('');
-        return `<div class="nb-art">
-          <span class="nb-tag" title="${ARTEN[a]}">${a}<small>${daten.gewichte[a]} %</small></span>
-          <div class="nb-chips">${chips || '<span class="nb-leer">–</span>'}</div>
-          <span class="nb-ds ${stufe(r.art[a])}"><small>Ø</small>${zahl(r.art[a])}</span>
-        </div>`;
+      const zellen = arten.map((a) => {
+        const eigene = noten.filter((n) => n.art === a);
+        const chips = eigene.map((n) => `<button type="button" class="nb-chip ${stufe(n.note)}" data-note="${n.id}" aria-label="${a} ${esc(noteText(n.note))}${n.titel ? ', ' + esc(n.titel) : ''} ändern">${esc(noteText(n.note))}${n.ka ? `<i class="nb-ka ${esc(n.ka.status)}" aria-hidden="true"></i>` : ''}</button>`).join('');
+        return `<div class="nb-zelle" role="cell" data-fach="${f.id}" data-art="${a}">
+            <div class="nb-chips">${chips || `<button type="button" class="nb-neu" aria-label="${a} in ${esc(f.kuerzel)} eintragen">+</button>`}</div>
+            ${eigene.length > 1 ? `<small class="nb-ds ${stufe(r.art[a])}">Ø ${zahl(r.art[a])}</small>` : ''}
+          </div>`;
       }).join('');
-      return `<section class="nb-fach" style="--f:${f.farbe[0]};--fh:${f.farbe[1]}">
-        <header class="nb-kopf">
-          <span class="fach-ico">${f.symbol}</span>
-          <span class="nb-name"><span class="fach-kuerzel">${esc(f.kuerzel)}</span><strong>${esc(f.name)}</strong></span>
-          <span class="nb-fachnote ${stufe(r.fach)}"><small>Fachnote</small><b>${zahl(r.fach)}</b></span>
-        </header>
-        <div class="nb-arten">${zeilen}</div>
-        <button type="button" class="nb-plus" data-fach="${f.id}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Note eintragen</button>
-      </section>`;
-    });
+      return `<div class="nb-zeile" role="row" style="--f:${f.farbe[0]};--fh:${f.farbe[1]}">
+          <span class="nb-fachzelle" role="rowheader"><span class="fach-kuerzel">${esc(f.kuerzel)}</span><small title="${esc(f.name)}">${esc(f.kurz || f.name)}</small></span>
+          ${zellen}
+          <span class="nb-endnote ${stufe(r.fach)}" role="cell"><b>${r.fach == null ? '–' : zahl(r.fach)}</b></span>
+        </div>`;
+    }).join('');
     const g = gesamt();
-    box.innerHTML = teile.join('') + `
-      <section class="nb-gesamt ${stufe(g.note)}">
-        <span class="text"><strong>Gesamtnote</strong><small>${g.faecher ? 'Schnitt aus ' + g.faecher + (g.faecher === 1 ? ' Fach' : ' Fächern') : 'Noch keine Noten eingetragen'}</small></span>
-        <b>${zahl(g.note)}</b>
-      </section>`;
+    box.innerHTML = `<div class="nb-tabelle" role="table" aria-label="Notenblatt">${kopf}${zeilen}
+        <div class="nb-zeile nb-gesamtzeile ${stufe(g.note)}" role="row">
+          <span role="rowheader"><strong>Gesamtnote</strong><small>${g.faecher ? 'Schnitt aus ' + g.faecher + (g.faecher === 1 ? ' Fach' : ' Fächern') : 'Noch keine Noten'}</small></span>
+          <span class="nb-endnote ${stufe(g.note)}" role="cell"><b>${zahl(g.note)}</b></span>
+        </div>
+      </div>`;
   }
 
   // ---------------------------------------------------------------- Eintragen und Ändern
@@ -100,14 +100,14 @@
     vorschau();
   }
 
-  function oeffnen(fach, note) {
+  function oeffnen(fach, note, art) {
     fachId = fach; noteId = note ? note.id : 0;
     const f = daten.faecher.find((x) => x.id === fach);
     form.reset();
     $('[data-titel]').textContent = note ? 'Note ändern' : 'Note eintragen';
     $('[data-info]').textContent = f ? f.kuerzel + ' · ' + f.name : '';
     $('[data-fehler]').hidden = true;
-    form.art.value = note ? note.art : 'GLN';
+    form.art.value = note ? note.art : (art || 'GLN');
     form.titel.value = note ? note.titel : '';
     form.datum.value = note ? note.datum : new Date().toLocaleDateString('sv');
     form.datum.disabled = !!note;
@@ -198,13 +198,14 @@
   });
 
   box.addEventListener('click', (e) => {
-    const plus = e.target.closest('[data-fach]');
-    if (plus) oeffnen(+plus.dataset.fach, null);
     const chip = e.target.closest('[data-note]');
     if (chip) {
       const n = daten.noten.find((x) => x.id === +chip.dataset.note);
       if (n) oeffnen(n.fach, n);
+      return;
     }
+    const zelle = e.target.closest('[data-art]');
+    if (zelle) oeffnen(+zelle.dataset.fach, null, zelle.dataset.art);
   });
 
   zeichnen();
