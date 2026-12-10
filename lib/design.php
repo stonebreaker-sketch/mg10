@@ -34,7 +34,7 @@ const SYMBOLE = [
 function fach_schluessel(string $kuerzelOderName): string
 {
     $k = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $kuerzelOderName));
-    return match ($k) { 'DEUTSCH' => 'DE', 'WIRTSCHAFTSUNDSOZIALKUNDE', 'WSO' => 'WISO', 'SP' => 'SPORT', 'RE' => 'RELIGION', default => $k };
+    return match ($k) { 'DEUTSCH' => 'DE', 'WIRTSCHAFTSUNDSOZIALKUNDE', 'WSO' => 'WISO', 'SP' => 'SPORT', 'RE', 'REL' => 'RELIGION', default => $k };
 }
 
 /** [kräftig, hell] für ein Fach; unbekannte Fächer bekommen eine feste Farbe aus dem Kürzel. */

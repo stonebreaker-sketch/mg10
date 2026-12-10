@@ -51,6 +51,12 @@ function noten_db(): PDO
     );
     CREATE INDEX IF NOT EXISTS idx_noten_benutzer ON noten(benutzer_id, fach_id);
     SQL);
+    // Fächer nur fürs Notenblatt (ohne Fachkarte auf der Startseite, ohne Uploads), z. B. Religion
+    $spalten = array_column($db->query('PRAGMA table_info(faecher)')->fetchAll(), 'name');
+    if (!in_array('nur_noten', $spalten, true)) {
+        $db->exec('ALTER TABLE faecher ADD COLUMN nur_noten INTEGER NOT NULL DEFAULT 0');
+        $db->exec("INSERT OR IGNORE INTO faecher (kuerzel, name, beschreibung, sort, nur_noten) VALUES ('REL', 'Religion', '', 70, 1)");
+    }
     if (!is_dir(KA_DIR)) mkdir(KA_DIR, 0770, true);
     $fertig = true;
     return $db;
@@ -61,7 +67,7 @@ function notenblatt(array $ich): array
 {
     $db = noten_db();
     $kurz = ['LF1' => 'Beruf und Betrieb', 'LF2' => 'Geräte einrichten', 'LF3' => 'Aufnahmen', 'LF4' => 'Material bearbeiten', 'DE' => 'Deutsch', 'WISO' => 'WiSo'];
-    $faecher = array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name'], 'kurz' => $kurz[strtoupper($f['kuerzel'])] ?? $f['name'], 'farbe' => fach_farbe($f['kuerzel']), 'symbol' => fach_symbol($f['kuerzel'])],
+    $faecher = array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name'], 'kurz' => $kurz[strtoupper($f['kuerzel'])] ?? $f['name'], 'nurNoten' => !empty($f['nur_noten']), 'farbe' => fach_farbe($f['kuerzel']), 'symbol' => fach_symbol($f['kuerzel'])],
         $db->query('SELECT * FROM faecher ORDER BY sort, name')->fetchAll());
     $st = $db->prepare('SELECT n.id, n.fach_id, n.art, n.note, n.titel, n.datum, n.ka_id, k.status AS ka_status, k.titel AS ka_titel
                         FROM noten n LEFT JOIN klassenarbeiten k ON k.id = n.ka_id WHERE n.benutzer_id = ? ORDER BY n.datum, n.id');
@@ -95,6 +101,7 @@ function note_eintragen(array $ich, array $p, ?array $datei): array
 
     $kaId = null;
     if ($datei && ($datei['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        if (!empty(fach($fachId)['nur_noten'])) throw new RuntimeException('Zu diesem Fach gibt es keine Klassenarbeiten in der App.');
         if ($art === 'SL') throw new RuntimeException('Zu SL gibt es keine Klassenarbeit.');
         $kaId = ka_hochladen($ich, $fachId, $titel, $datum, $datei);
     }

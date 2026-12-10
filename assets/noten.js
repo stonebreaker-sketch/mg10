@@ -95,8 +95,8 @@
       b.setAttribute('aria-pressed', String(t === tendenz));
       b.disabled = (wert === 1 && t < 0) || (wert === 6 && t > 0);
     });
-    const sl = form.art.value === 'SL';
-    $('[data-ka-feld]').hidden = sl;
+    const fach = daten.faecher.find((x) => x.id === fachId);
+    $('[data-ka-feld]').hidden = form.art.value === 'SL' || !!(fach && fach.nurNoten);
     vorschau();
   }
 

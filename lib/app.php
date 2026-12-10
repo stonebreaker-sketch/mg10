@@ -661,7 +661,9 @@ function groesse(int $b): string
 
 function faecher(): array
 {
-    return db()->query("SELECT f.*, (SELECT COUNT(*) FROM blaetter b WHERE b.fach_id = f.id) AS anzahl, (SELECT MAX(COALESCE(NULLIF(b.geaendert, ''), b.erstellt)) FROM blaetter b WHERE b.fach_id = f.id) AS aktualisiert FROM faecher f ORDER BY sort, name")->fetchAll();
+    require_once __DIR__ . '/noten.php';
+    noten_db();   // legt die Spalte nur_noten an; solche Fächer (z. B. Religion) gibt es nur im Notenblatt
+    return db()->query("SELECT f.*, (SELECT COUNT(*) FROM blaetter b WHERE b.fach_id = f.id) AS anzahl, (SELECT MAX(COALESCE(NULLIF(b.geaendert, ''), b.erstellt)) FROM blaetter b WHERE b.fach_id = f.id) AS aktualisiert FROM faecher f WHERE f.nur_noten = 0 ORDER BY sort, name")->fetchAll();
 }
 
 function fach(int $id): ?array
