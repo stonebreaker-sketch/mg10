@@ -1,15 +1,20 @@
 <?php
-$bereiche = ['eingang' => 'Eingang', 'einladungen' => 'Einladungen', 'benutzer' => 'Konten', 'faecher' => 'Fächer', 'bestand' => 'Grundbestand'];
-$bereichIco = ['eingang' => 'eingang', 'einladungen' => 'einladung', 'benutzer' => 'konten', 'faecher' => 'faecher', 'bestand' => 'bestand'];
+$bereiche = ['eingang' => 'Eingang', 'einladungen' => 'Einladungen', 'benutzer' => 'Konten', 'faecher' => 'Fächer', 'bestand' => 'Grundbestand', 'klassenarbeiten' => 'Klassenarbeiten'];
+$bereichIco = ['eingang' => 'eingang', 'einladungen' => 'einladung', 'benutzer' => 'konten', 'faecher' => 'faecher', 'bestand' => 'bestand', 'klassenarbeiten' => 'klassenarbeit'];
+require_once __DIR__ . '/../lib/noten.php';
+$kaOffen = ka_offen_anzahl();
 $artText = ['neu' => 'Neues Blatt', 'leer' => 'Leere Fassung', 'loesung' => 'Lösung'];
 ?>
 <?php if ($bereich !== 'blatt'): ?>
 <nav class="unternav">
-    <?php foreach ($bereiche as $k => $n): ?><a href="./?s=admin&amp;b=<?= $k ?>" class="<?= $bereich === $k || ($k === 'eingang' && !isset($bereiche[$bereich])) ? 'aktiv' : '' ?>"><?= ui_symbol($bereichIco[$k], 'ico mini') ?><?= $n ?><?= $k === 'eingang' && !empty($daten['offen']) ? ' <b class="zaehler">' . count($daten['offen']) . '</b>' : '' ?></a><?php endforeach ?>
+    <?php foreach ($bereiche as $k => $n): ?><a href="./?s=admin&amp;b=<?= $k ?>" class="<?= $bereich === $k || ($k === 'eingang' && !isset($bereiche[$bereich])) ? 'aktiv' : '' ?>"><?= ui_symbol($bereichIco[$k], 'ico mini') ?><?= $n ?><?= $k === 'eingang' && !empty($daten['offen']) ? ' <b class="zaehler">' . count($daten['offen']) . '</b>' : '' ?><?= $k === 'klassenarbeiten' && $kaOffen ? ' <b class="zaehler">' . $kaOffen . '</b>' : '' ?></a><?php endforeach ?>
 </nav>
 <?php endif ?>
 
 <?php switch ($bereich):
+case 'klassenarbeiten':
+    require __DIR__ . '/_admin_ka.php';
+    break;
 case 'einladungen':
     $basis = (empty($_SERVER['HTTPS']) ? 'http' : 'https') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . app_pfad();
     $frei = array_filter($daten['einladungen'], fn($c) => !$c['benutzt_von']);

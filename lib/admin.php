@@ -6,6 +6,9 @@ function admin_daten(string $bereich): array
 {
     $db = db();
     switch ($bereich) {
+        case 'klassenarbeiten':
+            require_once __DIR__ . '/noten.php';
+            return ka_admin_daten();
         case 'einladungen':
             return ['klassencode' => (string)einstellung('klassencode'), 'konten' => (int)$db->query('SELECT COUNT(*) FROM benutzer')->fetchColumn(), 'einladungen' => $db->query('SELECT e.*, b.name AS benutzt_name FROM einladungen e LEFT JOIN benutzer b ON b.id = e.benutzt_von ORDER BY e.id DESC')->fetchAll()];
         case 'benutzer':
@@ -38,6 +41,10 @@ function admin_aktion(string $aktion, array $ich): string
 {
     $db = db();
     $id = (int)($_POST['id'] ?? 0);
+    if (str_starts_with($aktion, 'ka_')) {
+        require_once __DIR__ . '/noten.php';
+        if ($ziel = ka_admin_aktion($aktion)) return $ziel;
+    }
     switch ($aktion) {
         case 'freigeben':
             $st = $db->prepare("SELECT * FROM uploads WHERE id = ? AND status = 'eingereicht'");

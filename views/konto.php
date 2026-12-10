@@ -5,6 +5,8 @@
     <span class="status aktiv"><?= $ich['rolle'] === 'admin' ? 'Admin' : 'Mitschüler' ?></span>
 </section>
 
+<?php require __DIR__ . '/_notenblatt.php'; ?>
+
 <h2 class="abschnitt">Darstellung</h2>
 <div class="karte">
     <div class="themawahl" role="group" aria-label="Darstellung">

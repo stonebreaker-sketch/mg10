@@ -32,6 +32,8 @@ $kopfStil = $view === 'fach' ? fach_stil($fach['kuerzel']) : '';
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
 <script src="assets/app.js?v=<?= $v ?>" defer></script>
+<link rel="stylesheet" href="assets/noten.css?v=1">
+<?php if ($view === 'konto'): ?><script src="assets/noten.js?v=1" defer></script><?php endif ?>
 <?php if ($view === 'upload'): ?><script src="assets/upload.js?v=<?= $v ?>" defer></script><?php endif ?>
 </head>
 <body class="<?= empty($ich) ? 'ohne-nav' : 'mit-nav' ?> seite-<?= e($view) ?>">

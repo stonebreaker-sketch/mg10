@@ -29,3 +29,22 @@
     <a class="knopf haupt" href="./?s=upload&amp;fach=<?= (int)$fach['id'] ?>"><?= ui_symbol('upload') ?> Blatt hochladen</a>
 </div>
 <?php endif ?>
+
+<h2 class="abschnitt"><?= ui_symbol('klassenarbeit', 'ico mini') ?> Klassenarbeiten<?php if ($klassenarbeiten): ?> <span class="nb-zahl"><?= count($klassenarbeiten) ?></span><?php endif ?></h2>
+<?php if ($klassenarbeiten): ?>
+<ul class="liste ka-liste" style="<?= fach_stil($fach['kuerzel']) ?>">
+    <?php foreach ($klassenarbeiten as $k): $kt = $k['titel'] ?: 'Klassenarbeit'; ?>
+    <li>
+        <a class="datei ka" <?= ansehen_attr((int)$k['id'], 'ka', $kt) ?>>
+            <span class="datei-ico"><?= ui_symbol('klassenarbeit') ?></span>
+            <span class="datei-text"><strong><?= e($kt) ?></strong><small><?= $k['datum'] ? e(date('d.m.Y', strtotime($k['datum']))) . ' · ' : '' ?><?= $k['typ'] === 'application/pdf' ? 'PDF' : 'Bild' ?> öffnen</small></span>
+        </a>
+    </li>
+    <?php endforeach ?>
+</ul>
+<?php else: ?>
+<div class="karte ka-leer">
+    <span class="ka-leer-ico"><?= ui_symbol('klassenarbeit') ?></span>
+    <p>Noch keine Klassenarbeit. Lade deine im <a href="./?s=konto">Notenblatt</a> mit hoch, ohne Namen und Note.</p>
+</div>
+<?php endif ?>

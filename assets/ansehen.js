@@ -1,14 +1,14 @@
 // Datei-Ansicht mit Zurück-Knopf: PDF (alle Seiten, über pdf.js) oder Bild. Adresse: ansehen.html#id=3&art=leer&t=Titel
 const p = new URLSearchParams(location.hash.slice(1));
 const id = parseInt(p.get('id') || '0', 10);
-const art = ['leer', 'loesung', 'termin', 'eingang'].includes(p.get('art')) ? p.get('art') : 'leer';
+const art = ['leer', 'loesung', 'termin', 'eingang', 'ka'].includes(p.get('art')) ? p.get('art') : 'leer';
 const titel = (p.get('t') || '').slice(0, 150) || 'Blatt';
 const quelle = `datei.php?id=${id}&art=${art}`;
 const $ = (s) => document.querySelector(s);
 const flaeche = $('#flaeche'), laedt = $('#laedt');
 
 $('#titel').textContent = titel;
-$('#untertitel').textContent = { leer: 'Leeres Blatt', loesung: 'Lösung', termin: 'Datei zum Termin', eingang: 'Upload im Eingang' }[art];
+$('#untertitel').textContent = { leer: 'Leeres Blatt', loesung: 'Lösung', termin: 'Datei zum Termin', eingang: 'Upload im Eingang', ka: 'Klassenarbeit' }[art];
 document.title = titel + ' · MG10';
 
 // Zurück: in der App-Geschichte zurück, sonst zur Startseite

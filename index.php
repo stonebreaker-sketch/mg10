@@ -105,6 +105,8 @@ switch ($seite) {
         $st = db()->prepare('SELECT * FROM blaetter WHERE fach_id = ? ORDER BY sort, titel');
         $st->execute([$fach['id']]);
         $blaetter = $st->fetchAll();
+        require_once __DIR__ . '/lib/noten.php';
+        $klassenarbeiten = ka_liste((int)$fach['id']);
         $titel = $fach['name'];
         $view = 'fach';
         $tab = 'start';
@@ -129,6 +131,8 @@ switch ($seite) {
         $tab = 'upload';
         break;
     case 'konto':
+        require_once __DIR__ . '/lib/noten.php';
+        $notenblatt = notenblatt($ich);
         $titel = 'Mein Konto';
         $view = 'konto';
         $tab = '';
@@ -153,6 +157,8 @@ switch ($seite) {
             $treffer = $st->fetchAll();
         }
         $faecherListe = faecher();
+        require_once __DIR__ . '/lib/noten.php';
+        $kaAnzahl = ka_anzahl();
         $events = array_values(array_filter(termine(date('Y-m-d'), date('Y-m-d', strtotime('+21 days')), 20), fn($t) => $t['art'] === 'event'));
         $eventBeitraege = beitraege(array_column($events, 'id'));
         $titel = 'Lernfelder';

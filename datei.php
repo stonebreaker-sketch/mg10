@@ -16,6 +16,13 @@ if ($art === 'eingang') {
     $r = $st->fetch();
     $pfad = $r ? EINGANG_DIR . '/' . $r['datei'] : '';
     $name = $r['original'] ?? 'datei';
+} elseif ($art === 'ka') {
+    // Klassenarbeit: freigegeben für alle, sonst nur für wer sie hochgeladen hat und den Admin
+    require_once __DIR__ . '/lib/noten.php';
+    $k = ka($id);
+    $r = $k && $k['status'] !== 'abgelehnt' && ka_sichtbar($k, $ich) ? ['typ' => $k['typ']] : null;
+    $pfad = $r ? KA_DIR . '/' . basename($k['datei']) : '';
+    $name = $k ? (preg_replace('/[^A-Za-z0-9ÄÖÜäöüß .,()_-]+/u', '', $k['titel'] ?: 'Klassenarbeit') ?: 'Klassenarbeit') . '.' . (ERLAUBTE_TYPEN[$k['typ']] ?? 'pdf') : 'datei';
 } elseif ($art === 'termin') {
     $st = db()->prepare('SELECT datei, typ, original FROM termin_dateien WHERE id = ?');
     $st->execute([$id]);
