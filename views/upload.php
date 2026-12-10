@@ -3,31 +3,51 @@ $statusText = ['eingereicht' => 'wartet auf Prüfung', 'freigegeben' => 'online'
 $daten = [
     'csrf' => csrf_token(),
     'ki' => OPENAI_API_KEY !== '',
-    'faecher' => array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name']], $faecherListe),
+    'faecher' => array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name'], 'farbe' => fach_farbe($f['kuerzel'])], $faecherListe),
     'blaetter' => array_map(fn($b) => ['id' => (int)$b['id'], 'titel' => $b['titel'], 'kuerzel' => $b['kuerzel'], 'leer' => (bool)$b['hat_leer'], 'loesung' => (bool)$b['hat_loesung']], $blaetterListe),
 ];
 ?>
 <script>window.MG10 = <?= json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 
-
-
 <div class="upload-flaeche">
 <p class="hinweis klein mitte upload-oben">Alles wird erst von Jonas geprüft und dann freigegeben. Klassenarbeiten bitte nicht hochladen.</p>
-<div class="leiste" id="leiste" hidden></div>
-<div id="karten"></div>
+
+<section class="karte abgleich" id="abgleich" hidden aria-live="polite">
+    <div class="abgleich-kopf">
+        <span class="abgleich-ico"><?= ui_symbol('suche') ?></span>
+        <span class="text"><strong id="abgleichTitel">Wird geprüft …</strong><small id="abgleichText"></small></span>
+    </div>
+    <div class="fortschritt" role="progressbar" aria-label="Fortschritt"><span id="balken"></span></div>
+    <ul class="zahlen">
+        <li><b data-z="gefunden">0</b><small>gefunden</small></li>
+        <li><b data-z="da">0</b><small>schon da</small></li>
+        <li><b data-z="neu">0</b><small>neu</small></li>
+        <li class="gut"><b data-z="eingeordnet">0</b><small>eingeordnet</small></li>
+    </ul>
+    <details class="uebersprungen" id="uebersprungen" hidden>
+        <summary><span id="uebersprungenText">Übersprungen</span></summary>
+        <ul id="uebersprungenListe"></ul>
+    </details>
+</section>
+
+<ul class="karte dateiliste" id="liste" hidden></ul>
 
 <div class="abschluss" id="abschluss" hidden>
     <span id="abschlussText"></span>
-    <button type="button" class="knopf haupt" id="alleSpeichern">Beenden und speichern</button>
-</div>
-<label class="ablage karte" id="ablage">
-    <input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden>
-    <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
-    <strong>Blätter auswählen</strong>
-    <small>PDF, JPG oder PNG, je höchstens 6 MB. Mehrere auf einmal gehen.<?= OPENAI_API_KEY !== '' ? ' Die App erkennt Lernfeld, Titel und ob das Blatt ausgefüllt ist.' : '' ?></small>
-</label>
+    <button type="button" class="knopf haupt" id="abschlussKnopf">Fertig</button>
 </div>
 
+<div class="ablage karte" id="ablage">
+    <span class="ablage-ico"><?= ui_symbol('upload') ?></span>
+    <strong>Blätter oder ganze Ordner</strong>
+    <small>Hierher ziehen oder auswählen. Was es schon gibt, wird übersprungen; der Rest wird<?= OPENAI_API_KEY !== '' ? ' erkannt und' : '' ?> automatisch einsortiert. PDF, JPG, PNG bis 6 MB.</small>
+    <div class="ablage-knoepfe">
+        <label class="knopf haupt" id="ordnerKnopf"><input type="file" id="ordner" webkitdirectory multiple hidden><?= ui_symbol('ordner', 'ico mini') ?> Ordner wählen</label>
+        <label class="knopf"><input type="file" id="dateien" multiple accept="application/pdf,image/jpeg,image/png" hidden><?= ui_symbol('plus', 'ico mini') ?> Dateien wählen</label>
+    </div>
+    <small class="ios-hinweis" id="iosHinweis" hidden>Ganzer Ordner am iPhone: „Dateien wählen“, dann „Durchsuchen“, Ordner öffnen, oben „Auswählen“ und alle antippen.</small>
+</div>
+</div>
 
 <?php if ($meine): ?>
 <h2 class="abschnitt">Meine Uploads</h2>

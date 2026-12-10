@@ -142,7 +142,12 @@ case 'einladungen':
     <?php endforeach ?>
     <form method="post" data-frage="Blatt mit allen Dateien löschen?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="blatt_loeschen"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>"><button class="knopf breit gefahr">Blatt löschen</button></form>
 <?php break; default: ?>
-    <?php if ($daten['offen']): ?>
+    <?php if ($daten['offen']): $n = count($daten['offen']); ?>
+    <section class="karte alle-uebernehmen">
+        <span class="alle-ico"><?= ui_symbol('ki', 'ico') ?></span>
+        <div class="text"><strong><?= $n ?> <?= $n === 1 ? 'Upload wartet' : 'Uploads warten' ?></strong><small>Fach, Titel und leer/Lösung sind schon zugeordnet. Mit einem Tipp gehen alle online. Was nicht passt, bleibt hier stehen.</small></div>
+        <form method="post" data-frage="Alle <?= $n ?> Vorschläge übernehmen und freigeben?"><?= csrf_feld() ?><input type="hidden" name="aktion" value="alle_freigeben"><button class="knopf haupt" data-warten="Wird freigegeben …">Alle Vorschläge übernehmen</button></form>
+    </section>
     <form method="post" class="rechts"><?= csrf_feld() ?><input type="hidden" name="aktion" value="zip"><button class="knopf klein">Alle als ZIP laden</button></form>
     <?php else: ?>
     <div class="karte leer-hinweis"><?= ui_symbol('eingang', 'ico gross') ?><p>Keine offenen Uploads. Alles erledigt!</p></div>
@@ -154,6 +159,7 @@ case 'einladungen':
                 <strong><?= e($u['titel'] ?: $u['original']) ?></strong>
                 <small><?= $artText[$u['art']] ?? e($u['art']) ?><?= $u['art'] === 'neu' ? ' (' . (($u['als'] ?? '') === 'loesung' ? 'mit Lösung' : 'leer') . ')' : '' ?> · <?= e($u['fach'] ?? 'ohne Fach') ?><?= $u['blatt_titel'] ? ' · zu „' . e($u['blatt_titel']) . '“' : '' ?></small>
                 <small>von <?= e($u['von'] ?? 'gelöscht') ?> · <?= date('d.m.Y H:i', strtotime($u['erstellt'])) ?> · <?= groesse((int)$u['groesse']) ?></small>
+                <?php if (!empty($u['pfad'])): ?><small class="pfad">Ordner: <?= e($u['pfad']) ?></small><?php endif ?>
                 <?php if ($u['notiz']): ?><small>Notiz: <?= e($u['notiz']) ?></small><?php endif ?>
             </span>
             <a class="knopf klein" href="datei.php?id=<?= (int)$u['id'] ?>&amp;art=eingang" target="_blank" rel="noopener">Ansehen</a>

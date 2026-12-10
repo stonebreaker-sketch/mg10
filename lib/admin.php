@@ -25,7 +25,7 @@ function admin_daten(string $bereich): array
                                  LEFT JOIN benutzer b ON b.id = u.benutzer_id LEFT JOIN faecher f ON f.id = u.fach_id LEFT JOIN blaetter bl ON bl.id = u.blatt_id
                                  WHERE u.status = 'eingereicht' ORDER BY u.id")->fetchAll();
             $erledigt = $db->query("SELECT u.*, b.name AS von FROM uploads u LEFT JOIN benutzer b ON b.id = u.benutzer_id
-                                    WHERE u.status != 'eingereicht' ORDER BY u.erledigt DESC LIMIT 15")->fetchAll();
+                                    WHERE u.status IN ('freigegeben', 'abgelehnt') ORDER BY u.erledigt DESC LIMIT 15")->fetchAll();
             $blaetter = $db->query('SELECT b.id, b.titel, b.datei_leer IS NOT NULL AS hat_leer, b.datei_loesung IS NOT NULL AS hat_loesung, f.kuerzel
                                     FROM blaetter b JOIN faecher f ON f.id = b.fach_id ORDER BY f.sort, b.sort, b.titel')->fetchAll();
             return ['offen' => $offen, 'erledigt' => $erledigt, 'blaetter' => $blaetter, 'faecher' => faecher()];
@@ -41,36 +41,30 @@ function admin_aktion(string $aktion, array $ich): string
         case 'freigeben':
             $st = $db->prepare("SELECT * FROM uploads WHERE id = ? AND status = 'eingereicht'");
             $st->execute([$id]);
-            $u = $st->fetch() ?: throw new RuntimeException('Upload nicht gefunden.');
-            $ziel = (string)($_POST['ziel'] ?? '');
-            $quelle = EINGANG_DIR . '/' . $u['datei'];
-            if (!is_file($quelle)) throw new RuntimeException('Die Datei fehlt im Eingang.');
-            if ($ziel === 'neu') {
-                $fachId = (int)($_POST['fach_id'] ?? 0);
-                $titel = trim((string)($_POST['titel'] ?? ''));
-                if (!fach($fachId) || $titel === '') throw new RuntimeException('Für ein neues Blatt bitte Fach und Titel angeben.');
-                $als = ($_POST['als'] ?? 'leer') === 'loesung' ? 'loesung' : 'leer';
-                $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
-                $sort = (int)$db->query('SELECT COALESCE(MAX(sort), 0) + 10 FROM blaetter WHERE fach_id = ' . $fachId)->fetchColumn();
-                $leer = $als === 'leer' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
-                $loes = $als === 'loesung' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
-                $db->prepare('INSERT INTO blaetter (fach_id, titel, thema, sort, datei_leer, sha_leer, typ_leer, datei_loesung, sha_loesung, typ_loesung, loesung_von, erstellt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([$fachId, $titel, trim((string)($_POST['thema'] ?? '')), $sort, ...$leer, ...$loes, $als === 'loesung' ? $u['benutzer_id'] : null, jetzt()]);
-                $blattId = (int)$db->lastInsertId();
-            } elseif ($ziel === 'leer' || $ziel === 'loesung') {
-                $b = blatt((int)($_POST['blatt_id'] ?? 0)) ?? throw new RuntimeException('Bitte das Blatt wählen.');
-                if ($b['datei_' . $ziel]) throw new RuntimeException('Dieses Blatt hat schon eine ' . ($ziel === 'leer' ? 'leere Fassung' : 'Lösung') . '. Erst dort entfernen.');
-                $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
-                $sql = $ziel === 'leer'
-                    ? "UPDATE blaetter SET datei_leer = ?, sha_leer = ?, typ_leer = ?, geaendert = " . $db->quote(jetzt()) . " WHERE id = ?"
-                    : "UPDATE blaetter SET datei_loesung = ?, sha_loesung = ?, typ_loesung = ?, geaendert = " . $db->quote(jetzt()) . ", loesung_von = " . (int)$u['benutzer_id'] . ' WHERE id = ?';
-                $db->prepare($sql)->execute([$datei, $u['sha'], $u['typ'], $b['id']]);
-                $blattId = (int)$b['id'];
-            } else {
-                throw new RuntimeException('Bitte wählen, wohin der Upload gehört.');
-            }
-            $db->prepare("UPDATE uploads SET status = 'freigegeben', blatt_id = ?, erledigt = ? WHERE id = ?")->execute([$blattId, jetzt(), $id]);
+            $u = $st->fetchAll()[0] ?? throw new RuntimeException('Upload nicht gefunden.');
+            upload_freigeben($u, (string)($_POST['ziel'] ?? ''), $_POST);
             meldung('Freigegeben.');
+            return './?s=admin';
+
+        case 'alle_freigeben':
+            // Alle Vorschläge so übernehmen, wie sie eingereicht wurden. Was nicht passt, bleibt im Eingang.
+            $offen = $db->query("SELECT * FROM uploads WHERE status = 'eingereicht' ORDER BY id")->fetchAll();
+            $ok = 0; $offenGeblieben = 0;
+            foreach ($offen as $u) {
+                $ki = $u['ki'] ? json_decode($u['ki'], true) : null;
+                if (is_array($ki) && !empty($ki['klassenarbeit'])) { $offenGeblieben++; continue; }
+                $p = ['fach_id' => $u['fach_id'], 'titel' => $u['titel'], 'thema' => $u['thema'], 'als' => $u['als'], 'blatt_id' => $u['blatt_id']];
+                try {
+                    $db->beginTransaction();
+                    upload_freigeben($u, $u['art'] === 'neu' ? 'neu' : $u['art'], $p);
+                    $db->commit();
+                    $ok++;
+                } catch (RuntimeException) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    $offenGeblieben++;
+                }
+            }
+            meldung($ok . ' freigegeben.' . ($offenGeblieben ? ' ' . $offenGeblieben . ' brauchen dich noch, sie stehen unten.' : ''), $ok || !$offenGeblieben ? 'ok' : 'fehler');
             return './?s=admin';
 
         case 'ablehnen':
@@ -221,4 +215,44 @@ function admin_aktion(string $aktion, array $ich): string
             return './?s=admin&b=bestand';
     }
     throw new RuntimeException('Unbekannte Aktion.');
+}
+
+/**
+ * Gibt einen eingereichten Upload frei. $ziel: neu | leer | loesung. Bei „neu“ wird die Datei an ein vorhandenes Blatt
+ * mit gleichem Fach und Titel gehängt, wenn dort genau diese Fassung fehlt (z. B. leer und Lösung aus demselben Ordner).
+ */
+function upload_freigeben(array $u, string $ziel, array $p): int
+{
+    $db = db();
+    $quelle = EINGANG_DIR . '/' . $u['datei'];
+    if (!is_file($quelle)) throw new RuntimeException('Die Datei fehlt im Eingang.');
+    if ($ziel === 'neu') {
+        $fachId = (int)($p['fach_id'] ?? 0);
+        $titel = trim((string)($p['titel'] ?? ''));
+        if (!fach($fachId) || $titel === '') throw new RuntimeException('Für ein neues Blatt bitte Fach und Titel angeben.');
+        $als = ($p['als'] ?? 'leer') === 'loesung' ? 'loesung' : 'leer';
+        $st = $db->prepare("SELECT id FROM blaetter WHERE fach_id = ? AND lower(trim(titel)) = lower(?) AND datei_$als IS NULL ORDER BY id LIMIT 1");
+        $st->execute([$fachId, $titel]);
+        if ($passend = (int)$st->fetchColumn()) return upload_freigeben($u, $als, ['blatt_id' => $passend]);
+        $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
+        $sort = (int)$db->query('SELECT COALESCE(MAX(sort), 0) + 10 FROM blaetter WHERE fach_id = ' . $fachId)->fetchColumn();
+        $leer = $als === 'leer' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
+        $loes = $als === 'loesung' ? [$datei, $u['sha'], $u['typ']] : [null, null, null];
+        $db->prepare('INSERT INTO blaetter (fach_id, titel, thema, sort, datei_leer, sha_leer, typ_leer, datei_loesung, sha_loesung, typ_loesung, loesung_von, erstellt, geaendert) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$fachId, $titel, trim((string)($p['thema'] ?? '')), $sort, ...$leer, ...$loes, $als === 'loesung' ? $u['benutzer_id'] : null, jetzt(), jetzt()]);
+        $blattId = (int)$db->lastInsertId();
+    } elseif ($ziel === 'leer' || $ziel === 'loesung') {
+        $b = blatt((int)($p['blatt_id'] ?? 0)) ?? throw new RuntimeException('Bitte das Blatt wählen.');
+        if ($b['datei_' . $ziel]) throw new RuntimeException('Dieses Blatt hat schon eine ' . ($ziel === 'leer' ? 'leere Fassung' : 'Lösung') . '. Erst dort entfernen.');
+        $datei = ablegen($quelle, $u['sha'], ERLAUBTE_TYPEN[$u['typ']], true);
+        $sql = $ziel === 'leer'
+            ? "UPDATE blaetter SET datei_leer = ?, sha_leer = ?, typ_leer = ?, geaendert = " . $db->quote(jetzt()) . " WHERE id = ?"
+            : "UPDATE blaetter SET datei_loesung = ?, sha_loesung = ?, typ_loesung = ?, geaendert = " . $db->quote(jetzt()) . ", loesung_von = " . (int)$u['benutzer_id'] . ' WHERE id = ?';
+        $db->prepare($sql)->execute([$datei, $u['sha'], $u['typ'], $b['id']]);
+        $blattId = (int)$b['id'];
+    } else {
+        throw new RuntimeException('Bitte wählen, wohin der Upload gehört.');
+    }
+    $db->prepare("UPDATE uploads SET status = 'freigegeben', blatt_id = ?, erledigt = ? WHERE id = ?")->execute([$blattId, jetzt(), $u['id']]);
+    return $blattId;
 }

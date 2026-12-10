@@ -27,15 +27,26 @@ if (!hash_equals(csrf_token(), (string)($_POST['csrf'] ?? ''))) antwort(['fehler
 $aktion = (string)($_POST['aktion'] ?? '');
 try {
     switch ($aktion) {
+        case 'abgleich':
+            // Prüfsummen vom Gerät: was gibt es schon? Nur der Rest wird danach hochgeladen.
+            $liste = json_decode((string)($_POST['shas'] ?? '[]'), true);
+            if (!is_array($liste) || count($liste) > 2000) antwort(['fehler' => 'Zu viele Dateien auf einmal (höchstens 2000).'], 422);
+            antwort(['bekannt' => (object)abgleich($liste)]);
         case 'hochladen':
             entwuerfe_aufraeumen();
-            $id = upload_datei($ich, $_FILES['datei'] ?? null);
+            try {
+                $id = upload_datei($ich, $_FILES['datei'] ?? null, (string)($_POST['pfad'] ?? ''));
+            } catch (DoppeltException $ex) {
+                antwort(['doppelt' => $ex->getMessage()]);
+            }
             session_write_close();   // andere Dateien dürfen parallel laufen, während die KI liest
             if (ki_verfuegbar()) {
                 set_time_limit(120);
                 try { ki_vorschlag($id); } catch (Throwable) {}
             }
-            antwort(['id' => $id, 'vorschlag' => upload_vorschlag($id)]);
+            $v = upload_vorschlag($id);
+            $eingereicht = !empty($_POST['auto']) && upload_automatisch($ich, $id, $v);
+            antwort(['id' => $id, 'vorschlag' => $v, 'eingereicht' => $eingereicht]);
         case 'speichern':
             upload_speichern($ich, (int)($_POST['id'] ?? 0), $_POST);
             antwort(['ok' => true]);

@@ -60,6 +60,7 @@ function fach_stil(string $kuerzel): string
 
 /** Symbole für Bedienelemente (Tabs, Knöpfe), gleicher Linienstil wie die Fächer. */
 const UI_SYMBOLE = [
+    'ordner' => '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     'lernfelder' => '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H11v16H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H13v16h4.5a2.5 2.5 0 0 0 2.5-2.5z"/>',
     'stundenplan' => '<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/><path d="M8 14h2M12 14h2M8 17h2"/>',
     'upload' => '<path d="M7 18.5h-.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 16.6 9a4.25 4.25 0 0 1 .9 8.4"/><path d="M12 20v-8M8.8 14.8 12 11.6l3.2 3.2"/>',

@@ -234,6 +234,14 @@ function migrieren(PDO $db): void
             foreach (array_merge(glob($ordner . '/*.jpg') ?: [], glob($ordner . '/*.png') ?: []) as $datei) metadaten_entfernen($datei, str_ends_with($datei, '.png') ? 'image/png' : 'image/jpeg');
         }
     }
+    if ($v < 11) {
+        // v11: Ordner-Upload. Prüfsumme der Originaldatei (vor dem Entfernen der Foto-Metadaten) für den Abgleich,
+        // Ordnerpfad als Hinweis für die Zuordnung; WiSo-Heft beschreiben, damit es erkannt wird.
+        $db->exec("ALTER TABLE uploads ADD COLUMN sha_roh TEXT; ALTER TABLE uploads ADD COLUMN pfad TEXT NOT NULL DEFAULT ''; CREATE INDEX idx_uploads_sha_roh ON uploads(sha_roh);");
+        $db->exec("INSERT OR IGNORE INTO faecher (kuerzel, name, beschreibung, sort) VALUES ('WISO', 'Wirtschafts- und Sozialkunde', '', 60)");
+        $db->exec("UPDATE faecher SET beschreibung = 'WiSo-Heft (Fotos und Scans der Heftseiten), Ausbildung, Arbeitsrecht, Sozialversicherung, Wirtschaft' WHERE kuerzel = 'WISO' AND beschreibung = ''");
+        $db->exec('PRAGMA user_version = 11');
+    }
 }
 
 const TERMIN_ARTEN = [
@@ -666,8 +674,8 @@ function dublette(string $sha): ?string
     $st = db()->prepare('SELECT b.titel, f.name FROM blaetter b JOIN faecher f ON f.id = b.fach_id WHERE b.sha_leer = ? OR b.sha_loesung = ?');
     $st->execute([$sha, $sha]);
     if ($r = $st->fetch()) return '„' . $r['titel'] . '“ (' . $r['name'] . ')';
-    $st = db()->prepare("SELECT original, status FROM uploads WHERE sha = ? AND status != 'abgelehnt'");
-    $st->execute([$sha]);
+    $st = db()->prepare("SELECT original, status FROM uploads WHERE (sha = ? OR sha_roh = ?) AND status != 'abgelehnt'");
+    $st->execute([$sha, $sha]);
     if ($r = $st->fetch()) return match ($r['status']) {
         'entwurf' => 'deinem Upload, der noch nicht gespeichert ist',
         'eingereicht' => 'einem Upload, der schon auf Prüfung wartet',
