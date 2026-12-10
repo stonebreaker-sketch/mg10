@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $titel */
 $tab = $tab ?? '';
-$v = '21';
+$v = is_file(__DIR__ . '/../lib/build.php') ? (string)(include __DIR__ . '/../lib/build.php') : 'dev'; // beim Upload automatisch je Version neu
 $m = meldung();
 $tabs = [
     'start' => ['Lernfelder', './', 'lernfelder'],
@@ -32,8 +32,8 @@ $kopfStil = $view === 'fach' ? fach_stil($fach['kuerzel']) : '';
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="assets/app.css?v=<?= $v ?>">
 <script src="assets/app.js?v=<?= $v ?>" defer></script>
-<link rel="stylesheet" href="assets/noten.css?v=5">
-<?php if ($view === 'konto'): ?><script src="assets/noten.js?v=5" defer></script><?php endif ?>
+<link rel="stylesheet" href="assets/noten.css?v=<?= $v ?>">
+<?php if ($view === 'konto'): ?><script src="assets/noten.js?v=<?= $v ?>" defer></script><?php endif ?>
 <?php if ($view === 'upload'): ?><script src="assets/upload.js?v=<?= $v ?>" defer></script><?php endif ?>
 </head>
 <body class="<?= empty($ich) ? 'ohne-nav' : 'mit-nav' ?> seite-<?= e($view) ?>">

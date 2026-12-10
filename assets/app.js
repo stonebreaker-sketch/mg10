@@ -62,7 +62,26 @@
     setTimeout(() => { b.disabled = true; b.textContent = b.dataset.warten; }, 0);
   }));
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Updates ohne Cache-Leeren: neue Version wird beim Öffnen oder Zurückkehren geholt und die Seite einmal still neu geladen
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker;
+    const hatteSw = !!sw.controller;
+    let neuLaden = false, geladen = false;
+    const beschaeftigt = () => document.body.classList.contains('seite-upload') || document.activeElement?.matches?.('input, textarea, select');
+    const jetztNeu = () => { if (geladen) return; geladen = true; location.reload(); };
+    sw.addEventListener('controllerchange', () => {
+      if (!hatteSw) return;
+      if (document.hidden || !beschaeftigt()) jetztNeu(); else neuLaden = true;
+    });
+    let zuletzt = 0;
+    const pruefen = (r) => { if (Date.now() - zuletzt < 30000) return; zuletzt = Date.now(); r.update().catch(() => {}); };
+    sw.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { if (neuLaden) jetztNeu(); } else pruefen(r);
+      });
+      addEventListener('pageshow', (e) => { if (e.persisted) pruefen(r); });
+    }).catch(() => {});
+  }
 })();
 
 // Logo auf der Anmeldeseite folgt Finger oder Maus

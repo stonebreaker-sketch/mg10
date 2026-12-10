@@ -57,6 +57,11 @@ jobs:
               --exclude=./README.md --exclude=./config.sample.php --exclude=./config.php \
               -cf - . | tar -C build -xf -
           mkdir -p build/api/data && cp api/data/.htaccess build/api/data/.htaccess
+          # Versionskennung je Upload: neuer Service Worker, neue Datei-Adressen, kein Cache-Leeren nötig
+          BUILD="${GITHUB_SHA::10}"
+          sed -i "s/__BUILD__/$BUILD/g" build/sw.js build/offline.html build/ansehen.html
+          printf '<?php\nreturn %s;\n' "'$BUILD'" > build/lib/build.php
+          grep -q "__BUILD__" build/sw.js build/offline.html build/ansehen.html && { echo "::error::Versionskennung wurde nicht eingesetzt"; exit 1; } || true
           php -r 'file_put_contents("build/config.php", "<?php\nreturn " . var_export(["einladungscode" => (string)getenv("EINLADUNGSCODE"), "openai_api_key" => (string)getenv("OPENAI_API_KEY")], true) . ";\n");'
 
       - name: SFTP-Server prüfen
