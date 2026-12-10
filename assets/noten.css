@@ -129,3 +129,23 @@
 .ka-zeile .datei { flex: 1; }
 .fach-oben { flex-wrap: wrap; row-gap: 2px; }
 .nb-zeile:not(.nb-kopfzeile):not(.nb-gesamtzeile) { min-height: 62px; }
+
+/* Volle Fachnamen wie auf der Startseite: am Handy als Band über der Zeile, ab 560 px links in der Zeile */
+.nb-zeile:not(.nb-kopfzeile):not(.nb-gesamtzeile) { grid-template-columns: 58px var(--sp) var(--sp) var(--sp) 60px; min-height: 0; }
+.nb-kopfzeile { grid-template-columns: 58px var(--sp) var(--sp) var(--sp) 60px; }
+.nb-kopfzeile > span:first-child { padding-left: 10px; }
+.nb-fachname {
+  grid-column: 1 / -1; padding: 7px 12px 6px; border-left: 4px solid var(--f); font-size: .8rem; font-weight: 700; line-height: 1.25; color: var(--text);
+  background: color-mix(in srgb, var(--fh) 70%, var(--karte)); border-bottom: 1px solid color-mix(in srgb, var(--f) 14%, transparent);
+  overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto;
+}
+.nb-fachzelle { align-items: center; padding: 8px 4px; background: color-mix(in srgb, var(--fh) 30%, var(--karte)); }
+.nb-fachzelle small { display: none; }
+.nb-zelle, .nb-endnote { min-height: 52px; }
+@media (min-width: 560px) {
+  .nb-zeile:not(.nb-kopfzeile):not(.nb-gesamtzeile), .nb-kopfzeile { grid-template-columns: minmax(200px, 1.9fr) var(--sp) var(--sp) var(--sp) 76px; }
+  .nb-kopfzeile > span:first-child { padding-left: 14px; }
+  .nb-fachname { display: none; }
+  .nb-fachzelle { align-items: flex-start; padding: 9px 8px 9px 12px; }
+  .nb-fachzelle small { display: block; font-size: .78rem; font-weight: 600; color: var(--text); line-height: 1.25; -webkit-line-clamp: unset; overflow: visible; }
+}

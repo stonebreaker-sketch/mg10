@@ -55,7 +55,8 @@
           </div>`;
       }).join('');
       return `<div class="nb-zeile" role="row" style="--f:${f.farbe[0]};--fh:${f.farbe[1]}">
-          <span class="nb-fachzelle" role="rowheader"><span class="fach-kuerzel">${esc(f.kuerzel)}</span><small title="${esc(f.name)}">${esc(f.kurz || f.name)}</small></span>
+          <span class="nb-fachname" role="rowheader">${esc(f.name)}</span>
+          <span class="nb-fachzelle" role="cell"><span class="fach-kuerzel">${esc(f.kuerzel)}</span><small>${esc(f.name)}</small></span>
           ${zellen}
           <span class="nb-endnote ${stufe(r.fach)}" role="cell"><b>${r.fach == null ? '–' : zahl(r.fach)}</b></span>
         </div>`;

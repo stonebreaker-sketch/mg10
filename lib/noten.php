@@ -66,8 +66,7 @@ function noten_db(): PDO
 function notenblatt(array $ich): array
 {
     $db = noten_db();
-    $kurz = ['LF1' => 'Beruf und Betrieb', 'LF2' => 'Geräte einrichten', 'LF3' => 'Aufnahmen', 'LF4' => 'Material bearbeiten', 'DE' => 'Deutsch', 'WISO' => 'WiSo'];
-    $faecher = array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name'], 'kurz' => $kurz[strtoupper($f['kuerzel'])] ?? $f['name'], 'nurNoten' => !empty($f['nur_noten']), 'farbe' => fach_farbe($f['kuerzel']), 'symbol' => fach_symbol($f['kuerzel'])],
+    $faecher = array_map(fn($f) => ['id' => (int)$f['id'], 'kuerzel' => $f['kuerzel'], 'name' => $f['name'], 'nurNoten' => !empty($f['nur_noten']), 'farbe' => fach_farbe($f['kuerzel']), 'symbol' => fach_symbol($f['kuerzel'])],
         $db->query('SELECT * FROM faecher ORDER BY sort, name')->fetchAll());
     $st = $db->prepare('SELECT n.id, n.fach_id, n.art, n.note, n.titel, n.datum, n.ka_id, k.status AS ka_status, k.titel AS ka_titel
                         FROM noten n LEFT JOIN klassenarbeiten k ON k.id = n.ka_id WHERE n.benutzer_id = ? ORDER BY n.datum, n.id');
