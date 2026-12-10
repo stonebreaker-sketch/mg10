@@ -285,3 +285,19 @@ function note_text(float $n): string
     if (abs($n - ($g + 0.3)) < 0.01) return $g . '−';
     return str_replace('.', ',', rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.'));
 }
+
+/**
+ * [fach_id => Zeitpunkt der letzten Freigabe] für das „Neu“-Abzeichen auf der Startseite:
+ * neuestes Blatt (neu, leere Fassung oder Lösung dazu) oder neueste freigegebene Klassenarbeit.
+ * Was jemand schon gesehen hat, merkt sich nur das Gerät (localStorage), der Server speichert keine Besuche.
+ */
+function fach_staende(): array
+{
+    $aus = [];
+    foreach (db()->query("SELECT fach_id, MAX(MAX(erstellt), MAX(COALESCE(NULLIF(geaendert, ''), erstellt))) AS t FROM blaetter GROUP BY fach_id") as $r) $aus[(int)$r['fach_id']] = (string)$r['t'];
+    foreach (noten_db()->query("SELECT fach_id, MAX(COALESCE(erledigt, erstellt)) AS t FROM klassenarbeiten WHERE status = 'freigegeben' GROUP BY fach_id") as $r) {
+        $id = (int)$r['fach_id'];
+        if ((string)$r['t'] > ($aus[$id] ?? '')) $aus[$id] = (string)$r['t'];
+    }
+    return $aus;
+}

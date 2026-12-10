@@ -249,3 +249,48 @@
     if (fehler) text.textContent = `${links.length - fehler} von ${links.length} gespeichert · nochmal tippen`;
   });
 })();
+
+// „Neu“-Abzeichen auf den Fachkarten. Was schon gesehen wurde, merkt sich nur dieses Gerät (localStorage).
+// Der Stand je Fach kommt frisch vom Server (stand.php), damit es auch stimmt, wenn die Seite aus dem Cache kommt.
+(() => {
+  const KEY = 'mg10-gesehen';
+  const lesen = () => { try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); return g && typeof g === 'object' ? g : null; } catch (_) { return null; } };
+  const schreiben = (g) => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (_) {} };
+
+  // Fachseite geöffnet: alles bis zum Stand dieser Seite gilt als gesehen
+  const kopf = document.querySelector('[data-fach-gesehen]');
+  if (kopf && kopf.dataset.stand) {
+    const g = lesen() || {}; g.f = g.f || {};
+    const id = kopf.dataset.fachGesehen;
+    if (!g.f[id] || kopf.dataset.stand > g.f[id]) { g.f[id] = kopf.dataset.stand; schreiben(g); }
+  }
+
+  const karten = [...document.querySelectorAll('a.fachzeile-gross[data-fach]')];
+  if (!karten.length) return;
+  const anwenden = (staende) => {
+    const g = lesen() || {}; g.f = g.f || {};
+    const ersterBesuch = !g.basis;   // neues Gerät: der jetzige Stand gilt als gesehen
+    karten.forEach((a) => {
+      const id = a.dataset.fach;
+      if (staende && staende[id] && staende[id] > (a.dataset.stand || '')) a.dataset.stand = staende[id];
+      const t = a.dataset.stand || '';
+      if (ersterBesuch && t && !g.f[id]) g.f[id] = t;
+      const neu = !!t && !(g.f[id] && g.f[id] >= t);
+      const zeichen = a.querySelector('.neu-abzeichen');
+      if (zeichen) zeichen.hidden = !neu;
+      a.classList.toggle('ist-neu', neu);
+    });
+    if (ersterBesuch) { g.basis = 1; schreiben(g); }
+  };
+  const holen = () => {
+    if (!navigator.onLine) return;
+    fetch('stand.php', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.staende) anwenden(d.staende); })
+      .catch(() => {});
+  };
+  anwenden(null);
+  holen();
+  addEventListener('pageshow', (e) => { if (e.persisted) { anwenden(null); holen(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') holen(); });
+})();

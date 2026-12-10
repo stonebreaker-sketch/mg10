@@ -159,6 +159,7 @@ switch ($seite) {
         $faecherListe = faecher();
         require_once __DIR__ . '/lib/noten.php';
         $kaAnzahl = ka_anzahl();
+        $staende = fach_staende();
         $events = array_values(array_filter(termine(date('Y-m-d'), date('Y-m-d', strtotime('+21 days')), 20), fn($t) => $t['art'] === 'event'));
         $eventBeitraege = beitraege(array_column($events, 'id'));
         $titel = 'Lernfelder';

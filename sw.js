@@ -1,7 +1,7 @@
 // MG10 offline: Oberfläche, Seiten und Arbeitsblätter bleiben ohne Netz nutzbar.
 // Seiten: erst Netz (max. 4 s), sonst gespeicherte Fassung. Blätter: einmal geöffnet oder
 // per „Lernfeld offline speichern“ geladen, dann auch ohne Netz. Beim Abmelden wird alles gelöscht.
-const V = '20';
+const V = '21';
 const SHELL = 'mg10-shell-v' + V;
 const SEITEN = 'mg10-seiten';
 const DATEIEN = 'mg10-dateien';

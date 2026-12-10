@@ -1,4 +1,4 @@
-<section class="fachkopf" style="<?= fach_stil($fach['kuerzel']) ?>">
+<section class="fachkopf" style="<?= fach_stil($fach['kuerzel']) ?>" data-fach-gesehen="<?= (int)$fach['id'] ?>" data-stand="<?= e(fach_staende()[(int)$fach['id']] ?? '') ?>">
     <span class="fach-ico gross"><?= fach_symbol($fach['kuerzel']) ?></span>
     <div>
         <?php if ($fach['beschreibung']): ?><p><?= e($fach['beschreibung']) ?></p><?php endif ?>

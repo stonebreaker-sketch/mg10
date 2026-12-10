@@ -40,12 +40,11 @@
     <ul class="fachliste">
         <?php foreach ($faecherListe as $f): $n = (int)$f['anzahl']; ?>
         <li>
-            <a class="fachzeile-gross" href="./?s=fach&amp;id=<?= (int)$f['id'] ?>" style="<?= fach_stil($f['kuerzel']) ?>">
+            <a class="fachzeile-gross" href="./?s=fach&amp;id=<?= (int)$f['id'] ?>" style="<?= fach_stil($f['kuerzel']) ?>" data-fach="<?= (int)$f['id'] ?>" data-stand="<?= e($staende[(int)$f['id']] ?? '') ?>">
                 <span class="fach-ico"><?= fach_symbol($f['kuerzel']) ?></span>
                 <span class="text">
-                    <span class="fach-oben"><span class="fach-kuerzel"><?= e($f['kuerzel']) ?></span><span class="fach-zahl"><?= $n ?> <?= $n === 1 ? 'Blatt' : 'Blätter' ?><?php $ka = $kaAnzahl[(int)$f['id']] ?? 0; if ($ka): ?> · <?= $ka ?> <?= $ka === 1 ? 'Klassenarbeit' : 'Klassenarbeiten' ?><?php endif ?></span></span>
+                    <span class="fach-oben"><span class="fach-kuerzel"><?= e($f['kuerzel']) ?></span><span class="neu-abzeichen" hidden>Neu</span><span class="fach-zahl"><?= $n ?> <?= $n === 1 ? 'Blatt' : 'Blätter' ?><?php $ka = $kaAnzahl[(int)$f['id']] ?? 0; if ($ka): ?> · <?= $ka ?> <?= $ka === 1 ? 'Klassenarbeit' : 'Klassenarbeiten' ?><?php endif ?></span></span>
                     <strong><?= e($f['name']) ?></strong>
-                    <small><?= $f['aktualisiert'] ? 'Aktualisiert ' . e(wann($f['aktualisiert'])) : 'Noch leer' ?></small>
                 </span>
                 <?= ui_symbol('pfeil', 'ico pfeil') ?>
             </a>
