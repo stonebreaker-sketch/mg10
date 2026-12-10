@@ -1,37 +1,23 @@
-<?php /** @var array $b */
+<?php /** @var array $b  Eine Zeile der Blattliste: Titel links, kleine Datei-Knöpfe rechts. */
 $art = fn(?string $typ) => $typ === 'application/pdf' ? 'PDF' : ($typ ? 'Bild' : 'Datei');
+$datum = ($b['geaendert'] ?? '') ?: $b['erstellt'];
 ?>
-<li class="blatt" id="b<?= (int)$b['id'] ?>"<?= !empty($b['fach_kuerzel']) ? ' style="' . fach_stil($b['fach_kuerzel']) . '"' : '' ?>>
-    <div class="blatt-kopf">
-        <div class="text">
-            <strong><?= e($b['titel']) ?></strong>
-            <?php if (!empty($zeigeFach)): ?><small><?= e($b['fach']) ?></small><?php endif ?>
-            <?php if ($b['thema']): ?><small><?= e($b['thema']) ?></small><?php endif ?>
-        </div>
-        <?php if (ist_admin()): ?><a class="knopf pille rund" href="./?s=admin&amp;b=blatt&amp;id=<?= (int)$b['id'] ?>" aria-label="Bearbeiten"><?= ui_symbol('stift') ?></a><?php endif ?>
+<li class="zeile" id="b<?= (int)$b['id'] ?>" data-such="<?= e(mb_strtolower($b['titel'] . ' ' . $b['thema'])) ?>" data-titel="<?= e($b['titel']) ?>" data-datum="<?= e($datum) ?>">
+    <div class="zeile-text">
+        <strong><?= e($b['titel']) ?></strong>
+        <small><?php if ($b['thema']): ?><?= e($b['thema']) ?> · <?php endif ?><time datetime="<?= e(substr($datum, 0, 10)) ?>"><?= e(date('d.m.y', strtotime($datum))) ?></time></small>
     </div>
-    <div class="dateien">
+    <div class="zeile-knoepfe">
         <?php if ($b['datei_leer']): ?>
-        <a class="datei leer" <?= ansehen_attr((int)$b['id'], 'leer', $b['titel']) ?>>
-            <span class="datei-ico"><?= ui_symbol('leer') ?></span>
-            <span class="datei-text"><strong>Leeres Blatt</strong><small>noch nicht ausgefüllt · <?= $art($b['typ_leer'] ?? null) ?> öffnen</small></span>
-        </a>
+        <a class="datei mini leer" <?= ansehen_attr((int)$b['id'], 'leer', $b['titel']) ?> aria-label="Leeres Blatt öffnen (<?= $art($b['typ_leer'] ?? null) ?>)"><?= ui_symbol('leer') ?><span>Leer</span></a>
         <?php else: ?>
-        <a class="datei fehlt" href="./?s=upload&amp;art=leer&amp;blatt=<?= (int)$b['id'] ?>">
-            <span class="datei-ico"><?= ui_symbol('fehlt') ?></span>
-            <span class="datei-text"><strong>Leeres Blatt fehlt</strong><small>Hast du es? Jetzt hochladen</small></span>
-        </a>
+        <a class="datei mini fehlt" href="./?s=upload&amp;art=leer&amp;blatt=<?= (int)$b['id'] ?>" aria-label="Leeres Blatt fehlt, jetzt hochladen"><?= ui_symbol('fehlt') ?><span>Leer</span></a>
         <?php endif ?>
         <?php if ($b['datei_loesung']): ?>
-        <a class="datei loesung" <?= ansehen_attr((int)$b['id'], 'loesung', $b['titel']) ?>>
-            <span class="datei-ico"><?= ui_symbol('loesung') ?></span>
-            <span class="datei-text"><strong>Lösung</strong><small>ausgefüllt · <?= $art($b['typ_loesung'] ?? null) ?> öffnen</small></span>
-        </a>
+        <a class="datei mini loesung" <?= ansehen_attr((int)$b['id'], 'loesung', $b['titel']) ?> aria-label="Lösung öffnen (<?= $art($b['typ_loesung'] ?? null) ?>)"><?= ui_symbol('loesung') ?><span>Lösung</span></a>
         <?php else: ?>
-        <a class="datei fehlt" href="./?s=upload&amp;art=loesung&amp;blatt=<?= (int)$b['id'] ?>">
-            <span class="datei-ico"><?= ui_symbol('fehlt') ?></span>
-            <span class="datei-text"><strong>Lösung fehlt</strong><small>Hast du sie? Jetzt hochladen</small></span>
-        </a>
+        <a class="datei mini fehlt" href="./?s=upload&amp;art=loesung&amp;blatt=<?= (int)$b['id'] ?>" aria-label="Lösung fehlt, jetzt hochladen"><?= ui_symbol('fehlt') ?><span>Lösung</span></a>
         <?php endif ?>
+        <?php if (ist_admin()): ?><a class="zeile-stift" href="./?s=admin&amp;b=blatt&amp;id=<?= (int)$b['id'] ?>" aria-label="Bearbeiten"><?= ui_symbol('stift') ?></a><?php endif ?>
     </div>
 </li>

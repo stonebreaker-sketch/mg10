@@ -11,17 +11,30 @@
     $mitLeer = count(array_filter($blaetter, fn($b) => $b['datei_leer']));
     $mitLoesung = count(array_filter($blaetter, fn($b) => $b['datei_loesung'])); ?>
 <div class="paket karte">
-    <a class="knopf haupt gross breit-voll" href="paket.php?fach=<?= (int)$fach['id'] ?>" download><?= ui_symbol('download') ?> Ganzes Lernfeld herunterladen</a>
+    <a class="paket-haupt" href="paket.php?fach=<?= (int)$fach['id'] ?>" download>
+        <span class="paket-ico"><?= ui_symbol('download') ?></span>
+        <span class="paket-text"><strong>Ganzes Lernfeld laden</strong><small>ZIP mit <?= $mitLeer + $mitLoesung ?> Dateien</small></span>
+    </a>
     <div class="paket-optionen">
-        <span>ZIP mit <?= $mitLeer + $mitLoesung ?> Dateien</span>
         <?php if ($mitLeer): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=leer" download>nur leere (<?= $mitLeer ?>)</a><?php endif ?>
         <?php if ($mitLoesung): ?><a href="paket.php?fach=<?= (int)$fach['id'] ?>&amp;nur=loesung" download>nur Lösungen (<?= $mitLoesung ?>)</a><?php endif ?>
     </div>
-    <button type="button" class="knopf breit-voll offline-knopf" data-offline-fach hidden><?= ui_symbol('offline') ?><span>Lernfeld offline speichern</span></button>
+    <button type="button" class="knopf offline-knopf" data-offline-fach hidden><?= ui_symbol('offline') ?><span>Lernfeld offline speichern</span></button>
 </div>
-<ul class="liste blattliste" style="<?= fach_stil($fach['kuerzel']) ?>">
-    <?php foreach ($blaetter as $b): ?><?php $zeigeFach = false; require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>
+
+<div class="listen-werkzeug" data-listen-werkzeug>
+    <label class="such-feld"><?= ui_symbol('suche') ?><input type="search" placeholder="Blatt suchen" aria-label="Blätter durchsuchen" autocomplete="off" enterkeyhint="search" data-listen-suche></label>
+    <div class="sortierung" role="group" aria-label="Sortieren">
+        <button type="button" data-sort="neu" aria-pressed="true">Neueste</button>
+        <button type="button" data-sort="alt" aria-pressed="false">Älteste</button>
+        <button type="button" data-sort="abc" aria-pressed="false">A–Z</button>
+    </div>
+</div>
+<ul class="zeilen blattliste" style="<?= fach_stil($fach['kuerzel']) ?>" data-sortierbar>
+    <?php foreach ($blaetter as $b): ?><?php require __DIR__ . '/_blatt.php'; ?><?php endforeach ?>
+    <li class="zeilen-leer" hidden>Nichts gefunden.</li>
 </ul>
+<p class="zeilen-zahl" data-zeilen-zahl hidden></p>
 <?php else: ?>
 <div class="karte leer-hinweis">
     <?= ui_symbol('leer', 'ico gross') ?>
@@ -32,15 +45,19 @@
 
 <h2 class="abschnitt"><?= ui_symbol('klassenarbeit', 'ico mini') ?> Klassenarbeiten<?php if ($klassenarbeiten): ?> <span class="nb-zahl"><?= count($klassenarbeiten) ?></span><?php endif ?></h2>
 <?php if ($klassenarbeiten): ?>
-<ul class="liste ka-liste" style="<?= fach_stil($fach['kuerzel']) ?>">
-    <?php foreach ($klassenarbeiten as $k): $kt = $k['titel'] ?: 'Klassenarbeit'; ?>
-    <li>
-        <a class="datei ka" <?= ansehen_attr((int)$k['id'], 'ka', $kt) ?>>
-            <span class="datei-ico"><?= ui_symbol('klassenarbeit') ?></span>
-            <span class="datei-text"><strong><?= e($kt) ?></strong><small><?= $k['datum'] ? e(date('d.m.Y', strtotime($k['datum']))) . ' · ' : '' ?><?= $k['typ'] === 'application/pdf' ? 'PDF' : 'Bild' ?> öffnen</small></span>
-        </a>
+<ul class="zeilen ka-liste" style="<?= fach_stil($fach['kuerzel']) ?>" data-sortierbar>
+    <?php foreach ($klassenarbeiten as $k): $kt = $k['titel'] ?: 'Klassenarbeit'; $kd = $k['datum'] ?: ''; ?>
+    <li class="zeile" data-such="<?= e(mb_strtolower($kt)) ?>" data-titel="<?= e($kt) ?>" data-datum="<?= e($kd) ?>">
+        <div class="zeile-text">
+            <strong><?= e($kt) ?></strong>
+            <small><?= $kd ? '<time datetime="' . e($kd) . '">' . e(date('d.m.y', strtotime($kd))) . '</time> · ' : '' ?><?= $k['typ'] === 'application/pdf' ? 'PDF' : 'Bild' ?></small>
+        </div>
+        <div class="zeile-knoepfe">
+            <a class="datei mini ka" <?= ansehen_attr((int)$k['id'], 'ka', $kt) ?> aria-label="Klassenarbeit öffnen"><?= ui_symbol('klassenarbeit') ?><span>Öffnen</span></a>
+        </div>
     </li>
     <?php endforeach ?>
+    <li class="zeilen-leer" hidden>Nichts gefunden.</li>
 </ul>
 <?php else: ?>
 <div class="karte ka-leer">

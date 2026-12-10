@@ -313,3 +313,47 @@
   addEventListener('pageshow', (e) => { if (e.persisted) { anwenden(null); holen(); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') holen(); });
 })();
+
+// Fachseite: Suchen und Sortieren der Zeilenlisten (Blätter, Klassenarbeiten). Die Sortierwahl merkt sich nur dieses Gerät.
+(() => {
+  const werkzeug = document.querySelector('[data-listen-werkzeug]');
+  if (!werkzeug) return;
+  const listen = [...document.querySelectorAll('[data-sortierbar]')];
+  const feld = werkzeug.querySelector('[data-listen-suche]');
+  const knoepfe = [...werkzeug.querySelectorAll('[data-sort]')];
+  const zahl = document.querySelector('[data-zeilen-zahl]');
+  const KEY = 'mg10-sortierung';
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+  const abc = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+  const zeilen = (l) => [...l.querySelectorAll(':scope > .zeile')];
+  listen.forEach((l) => zeilen(l).forEach((z) => { z.dataset.n = norm(z.dataset.such); }));
+
+  const sortieren = (art) => {
+    knoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.sort === art)));
+    const vgl = (a, b) => {
+      if (art === 'abc') return abc.compare(a.dataset.titel, b.dataset.titel);
+      const da = a.dataset.datum || '', db = b.dataset.datum || '';
+      if (da !== db) { if (!da) return 1; if (!db) return -1; return art === 'neu' ? (da < db ? 1 : -1) : (da < db ? -1 : 1); }
+      return abc.compare(a.dataset.titel, b.dataset.titel);
+    };
+    listen.forEach((l) => { const ende = l.querySelector('.zeilen-leer'); zeilen(l).sort(vgl).forEach((z) => l.insertBefore(z, ende)); });
+  };
+  const filtern = () => {
+    const teile = norm(feld.value).split(/\s+/).filter(Boolean);
+    let da = 0, alle = 0;
+    listen.forEach((l, i) => {
+      let sichtbar = 0;
+      zeilen(l).forEach((z) => { const ok = teile.every((t) => z.dataset.n.includes(t)); z.hidden = !ok; if (ok) sichtbar++; if (i === 0) { alle++; if (ok) da++; } });
+      const leer = l.querySelector('.zeilen-leer'); if (leer) leer.hidden = sichtbar > 0;
+    });
+    if (zahl) { zahl.hidden = !teile.length; zahl.textContent = `${da} von ${alle} ${alle === 1 ? 'Blatt' : 'Blättern'}`; }
+  };
+
+  let art = 'neu';
+  try { const g = localStorage.getItem(KEY); if (['neu', 'alt', 'abc'].includes(g)) art = g; } catch (_) {}
+  sortieren(art);
+  knoepfe.forEach((k) => k.addEventListener('click', () => { sortieren(k.dataset.sort); try { localStorage.setItem(KEY, k.dataset.sort); } catch (_) {} }));
+  feld.addEventListener('input', filtern);
+  feld.addEventListener('keydown', (e) => { if (e.key === 'Escape') { feld.value = ''; filtern(); } if (e.key === 'Enter') feld.blur(); });
+  if (feld.value) filtern();
+})();
