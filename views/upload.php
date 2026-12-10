@@ -12,7 +12,7 @@ $daten = [
 <div class="upload-flaeche">
 <section class="upload-regeln" aria-label="Bitte beachten">
     <div class="regel"><span class="regel-ico"><?= ui_symbol('schloss') ?></span><span><strong>Jonas prüft alles</strong><small>Erst danach geht es online.</small></span></div>
-    <div class="regel stopp"><span class="regel-ico">!</span><span><strong>Keine Klassenarbeiten hochladen</strong><small>Nur Arbeitsblätter, leer oder mit Lösung.</small></span></div>
+    <div class="regel stopp"><span class="regel-ico">!</span><span><strong>Klassenarbeiten nicht hier</strong><small>Die lädst du in deinem Notenblatt unter „Mein Konto“ hoch.</small></span></div>
 </section>
 
 <section class="karte abgleich" id="abgleich" hidden aria-live="polite">
