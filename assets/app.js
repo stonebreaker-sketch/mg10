@@ -323,7 +323,7 @@
   const knoepfe = [...werkzeug.querySelectorAll('[data-sort]')];
   const zahl = document.querySelector('[data-zeilen-zahl]');
   const KEY = 'mg10-sortierung';
-  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
   const abc = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
   const zeilen = (l) => [...l.querySelectorAll(':scope > .zeile')];
   listen.forEach((l) => zeilen(l).forEach((z) => { z.dataset.n = norm(z.dataset.such); }));
